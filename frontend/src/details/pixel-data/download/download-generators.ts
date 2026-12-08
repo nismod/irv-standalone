@@ -1,4 +1,4 @@
-import { d3 } from 'lib/d3';
+import { csvFormat } from 'd3-dsv';
 
 import type { PixelRecord, PixelRecordKeys } from 'lib/state/pixel-driller';
 
@@ -23,7 +23,7 @@ export const buildCsvWithComments = (
 ): string => {
   const comment =
     '# ' + columns.map((c) => `${c.name}${c.description ? `: ${c.description}` : ''}`).join(' | ');
-  const csvText = d3.dsv.csvFormat(
+  const csvText = csvFormat(
     records,
     columns.map((c) => c.name),
   );
