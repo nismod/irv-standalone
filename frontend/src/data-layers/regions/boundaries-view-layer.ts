@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 
-import { VectorTarget } from 'lib/data-map/types';
-import { ViewLayer } from 'lib/data-map/view-layers';
+import { VectorTarget } from '@nismod/irv-lib/data-map/types';
+import { ViewLayer } from '@nismod/irv-lib/data-map/view-layers';
 
 import { regionBoundariesDeckLayer } from './region-boundaries-deck-layer';
 import { RegionLevel } from './metadata';

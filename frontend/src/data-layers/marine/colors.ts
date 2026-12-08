@@ -1,4 +1,4 @@
-import { makeColorConfig } from 'lib/helpers';
+import { makeColorConfig } from '@nismod/irv-lib/helpers';
 import { MarineHabitatType } from './domains';
 
 export const MARINE_HABITAT_COLORS = makeColorConfig<MarineHabitatType>({

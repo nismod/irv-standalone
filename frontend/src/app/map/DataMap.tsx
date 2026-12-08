@@ -4,13 +4,13 @@ import { useAtomValue, useSetAtom } from 'jotai';
 import { interactionGroupsState } from 'app/state/layers/interaction-groups';
 import { viewLayerConfigs } from 'app/state/layers/view-layers';
 
-import { DataMap } from 'lib/data-map/DataMap';
-import { viewLayersFlatState } from 'lib/state/layers/view-layers';
+import { DataMap } from '@nismod/irv-lib/data-map/DataMap';
+import { viewLayersFlatState } from '@nismod/irv-lib/state/layers/view-layers';
 
 import { backgroundState, showLabelsState } from './layers/layers-state';
 import { useBasemapStyle } from './use-basemap-style';
-import { flattenConfig } from 'lib/nested-config/flatten-config';
-import { orderLayersByStacking } from 'lib/data-map/layer-order';
+import { flattenConfig } from '@nismod/irv-lib/nested-config/flatten-config';
+import { orderLayersByStacking } from '@nismod/irv-lib/data-map/layer-order';
 import { networkFeatureLayersMetadataState } from 'data-layers/networks/state/metadata';
 import { rasterLayersMetadataState } from 'data-layers/hazards/state/metadata';
 

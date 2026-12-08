@@ -1,10 +1,10 @@
 import { Box } from '@mui/system';
 import { IconButton, Typography } from '@mui/material';
 
-import { AdaptationCostBenefit } from 'lib/api-client';
+import { AdaptationCostBenefit } from '@nismod/irv-lib/api-client';
 import { AdaptationTable } from './AdaptationTable';
 import Download from '@mui/icons-material/Download';
-import { downloadFile, unique } from 'lib/helpers';
+import { downloadFile, unique } from '@nismod/irv-lib/helpers';
 import { Fragment, useMemo } from 'react';
 
 function makeAdaptationCsv(options: AdaptationCostBenefit[]) {

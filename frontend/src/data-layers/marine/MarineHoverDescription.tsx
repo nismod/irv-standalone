@@ -1,9 +1,9 @@
 import { Typography } from '@mui/material';
-import { DataItem } from 'lib/map/tooltip/detail-components';
-import { VectorHoverDescription } from 'lib/data-map/types';
+import { DataItem } from '@nismod/irv-lib/map/tooltip/detail-components';
+import { VectorHoverDescription } from '@nismod/irv-lib/data-map/types';
 import startCase from 'lodash/startCase';
 import { FC } from 'react';
-import { ColorBox } from 'lib/map/tooltip/content/ColorBox';
+import { ColorBox } from '@nismod/irv-lib/map/tooltip/content/ColorBox';
 
 import { MARINE_HABITATS_LOOKUP } from './domains';
 import { habitatColorMap } from './state/layer';

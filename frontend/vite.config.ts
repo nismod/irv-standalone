@@ -1,5 +1,4 @@
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 import url from '@rollup/plugin-url';
@@ -22,8 +21,8 @@ try {
   devProxy = undefined;
 }
 
-const dirname =
-  typeof __dirname !== 'undefined' ? __dirname : path.dirname(fileURLToPath(import.meta.url));
+const library = '@nismod/irv-lib';
+const librarySource = path.resolve(import.meta.dirname, 'packages/irv-lib/src');
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -34,6 +33,25 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
+  optimizeDeps: {
+    exclude: [library],
+    include: [
+      '@deck.gl/maplibre',
+      '@mui/icons-material',
+      '@mui/icons-material/Search',
+      '@mui/material/ToggleButton',
+      'lodash/merge',
+      'maplibre-gl',
+      'react-dom',
+      'usehooks-ts',
+    ],
+    // Scan dependencies behind the excluded package before serving app or test modules.
+    entries: [
+      'index.html',
+      'packages/irv-lib/dist/esm/**/*.js',
+      '!packages/irv-lib/dist/esm/assets/**',
+    ],
+  },
   server: {
     open: true,
     proxy: devProxy,
@@ -42,10 +60,14 @@ export default defineConfig({
     projects: [
       {
         extends: true,
+        // These unit tests mock individual modules before the library bundles them.
+        resolve: {
+          alias: { [library]: librarySource },
+        },
         test: {
           name: 'unit',
           environment: 'node',
-          include: ['src/**/*.test.ts'],
+          include: ['src/**/*.test.ts', 'packages/irv-lib/src/**/*.test.ts'],
         },
       },
       {
@@ -53,7 +75,7 @@ export default defineConfig({
         plugins: [
           // The plugin will run tests for the stories defined in your Storybook config
           // See options at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon#storybooktest
-          storybookTest({ configDir: path.join(dirname, '.storybook') }),
+          storybookTest({ configDir: path.join(import.meta.dirname, '.storybook') }),
         ],
         test: {
           name: 'storybook',

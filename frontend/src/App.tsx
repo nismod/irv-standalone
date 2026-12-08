@@ -5,7 +5,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { QueryClientProvider } from '@tanstack/react-query';
 
 import { queryClient } from './query-client';
-import { useAuthSessionQuery } from 'lib/auth/use-auth-session';
+import { useAuthSessionQuery } from '@nismod/irv-lib/auth/use-auth-session';
 
 import { IntroPage } from './app/pages/IntroPage';
 import { LoginRequiredPage } from './app/pages/LoginRequiredPage';
@@ -16,7 +16,7 @@ import { globalStyleVariables, theme } from './app/theme';
 import { Nav, NavItemConfig } from './app/Nav';
 
 import './index.css';
-import 'maplibre-gl/dist/maplibre-gl.css';
+import '@nismod/irv-lib/maplibre.css';
 import { Notice } from 'app/Notice';
 
 export const navItems: NavItemConfig[] = [

@@ -1,20 +1,23 @@
-import { ToggleSection, ToggleSectionGroup } from 'lib/controls/accordion-toggle/ToggleSection';
+import {
+  ToggleSection,
+  ToggleSectionGroup,
+} from '@nismod/irv-lib/controls/accordion-toggle/ToggleSection';
 
-import { InputRow } from 'lib/sidebar/ui/InputRow';
-import { InputSection } from 'lib/sidebar/ui/InputSection';
-import { ReturnPeriodControl } from 'lib/sidebar/ui/params/ReturnPeriodControl';
-import { EpochControl } from 'lib/sidebar/ui/params/EpochControl';
-import { RCPControl } from 'lib/sidebar/ui/params/RCPControl';
+import { InputRow } from '@nismod/irv-lib/sidebar/ui/InputRow';
+import { InputSection } from '@nismod/irv-lib/sidebar/ui/InputSection';
+import { ReturnPeriodControl } from '@nismod/irv-lib/sidebar/ui/params/ReturnPeriodControl';
+import { EpochControl } from '@nismod/irv-lib/sidebar/ui/params/EpochControl';
+import { RCPControl } from '@nismod/irv-lib/sidebar/ui/params/RCPControl';
 import { useAtomValue } from 'jotai';
 import { showDamagesState } from 'app/state/damage-mapping/damage-map';
 import { Alert, Box, FormControl, FormLabel, MenuItem, Select } from '@mui/material';
 
 import { hazardSelectionState } from '../state/data-selection';
 import { hazardsUIOrderState, hazardsMetadataState } from '../state/metadata';
-import { CustomNumberSlider } from 'lib/controls/CustomSlider';
-import { DataParam } from 'lib/sidebar/ui/params/DataParam';
-import { dataParamConfigState } from 'lib/state/data-params';
-import { titleCase } from 'lib/helpers';
+import { CustomNumberSlider } from '@nismod/irv-lib/controls/CustomSlider';
+import { DataParam } from '@nismod/irv-lib/sidebar/ui/params/DataParam';
+import { dataParamConfigState } from '@nismod/irv-lib/state/data-params';
+import { titleCase } from '@nismod/irv-lib/helpers';
 
 /* Lower bound of NOAA storm categories, in m/s.
   https://www.nhc.noaa.gov/aboutsshws.php

@@ -2,13 +2,13 @@ import { FC } from 'react';
 
 import { FeatureSidebarContent } from './FeatureSidebarContent';
 import { useAtomValue } from 'jotai';
-import { selectionState } from 'lib/state/interactions/interaction-state';
+import { selectionState } from '@nismod/irv-lib/state/interactions/interaction-state';
 import { SidePanel } from 'details/SidePanel';
-import { ErrorBoundary } from 'lib/react/ErrorBoundary';
+import { ErrorBoundary } from '@nismod/irv-lib/react/ErrorBoundary';
 import { Box } from '@mui/system';
 import { DeselectButton } from 'details/DeselectButton';
-import { MobileTabContentWatcher } from 'lib/map/layouts/tab-has-content';
-import { InteractionTarget, VectorTarget } from 'lib/data-map/types';
+import { MobileTabContentWatcher } from '@nismod/irv-lib/map/layouts/tab-has-content';
+import { InteractionTarget, VectorTarget } from '@nismod/irv-lib/data-map/types';
 
 /**
  * A detailed report that appears when you select an infrastructure asset on the map.

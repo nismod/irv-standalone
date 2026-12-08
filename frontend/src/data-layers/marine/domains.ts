@@ -1,4 +1,4 @@
-import { toDictionary } from 'lib/helpers';
+import { toDictionary } from '@nismod/irv-lib/helpers';
 
 const marineHabitatsConst = [
   {

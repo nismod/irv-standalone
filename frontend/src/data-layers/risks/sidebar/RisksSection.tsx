@@ -2,9 +2,9 @@ import { FC } from 'react';
 
 import { useSyncConfigState } from 'app/state/data-params';
 
-import { SidebarPanel } from 'lib/sidebar/SidebarPanel';
-import { SidebarPanelSection } from 'lib/sidebar/ui/SidebarPanelSection';
-import { ErrorBoundary } from 'lib/react/ErrorBoundary';
+import { SidebarPanel } from '@nismod/irv-lib/sidebar/SidebarPanel';
+import { SidebarPanelSection } from '@nismod/irv-lib/sidebar/ui/SidebarPanelSection';
+import { ErrorBoundary } from '@nismod/irv-lib/react/ErrorBoundary';
 
 import { RisksControl } from './RisksControl';
 

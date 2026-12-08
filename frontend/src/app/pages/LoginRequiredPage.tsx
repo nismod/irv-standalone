@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material';
 
-import { useLoginMutation } from 'lib/auth/use-auth-session';
+import { useLoginMutation } from '@nismod/irv-lib/auth/use-auth-session';
 
 export const LoginRequiredPage = () => {
   const [username, setUsername] = useState('');

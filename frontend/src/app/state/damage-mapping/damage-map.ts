@@ -1,7 +1,7 @@
 import forEach from 'lodash/forEach';
 import { atom } from 'jotai';
 
-import { dataParamOptionsState, dataParamState } from 'lib/state/data-params';
+import { dataParamOptionsState, dataParamState } from '@nismod/irv-lib/state/data-params';
 import { damageScenarioState } from 'data-layers/networks/state/damage-scenarios';
 import {
   matchRasterScenario,

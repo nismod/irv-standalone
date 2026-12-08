@@ -5,7 +5,7 @@ import {
   mapRasterLayersList,
   rasterTileSource,
   rasterTileSourceDomains,
-} from 'lib/api-client';
+} from '@nismod/irv-lib/api-client';
 
 const DEFAULT_HAZARD_COLOR_SCHEMES: Record<string, { scheme: string; range: [number, number] }> = {
   fluvial: { scheme: 'blues', range: [0, 10] },

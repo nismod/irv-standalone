@@ -1,7 +1,7 @@
 import { atom } from 'jotai';
 import { unwrap } from 'jotai/utils';
 
-import { contentList, type MarkdownBlock } from 'lib/api-client';
+import { contentList, type MarkdownBlock } from '@nismod/irv-lib/api-client';
 
 async function fetchPageContent(): Promise<GuidePageContent> {
   const { data: blocks, error } = await contentList({

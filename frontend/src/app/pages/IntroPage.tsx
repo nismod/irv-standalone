@@ -3,8 +3,8 @@ import { Divider, Grid, Paper, Stack, Typography } from '@mui/material';
 import { useAtomValue } from 'jotai';
 import Markdown, { type Components } from 'react-markdown';
 
-import ScrollToTop from 'lib/hooks/scroll-to-top';
-import { ExtLink } from 'lib/nav';
+import ScrollToTop from '@nismod/irv-lib/hooks/scroll-to-top';
+import { ExtLink } from '@nismod/irv-lib/nav';
 import { type Logo, pageContentState } from './introPageContent';
 
 const HeadingBox = styled(Paper)(({ theme }) => ({

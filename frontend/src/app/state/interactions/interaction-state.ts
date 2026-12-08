@@ -1,8 +1,8 @@
 import { atom } from 'jotai';
 
 import { interactionGroupsConfigState } from 'app/config/interaction-groups';
-import { InteractionTarget, RasterTarget, VectorTarget } from 'lib/data-map/types';
-import { hoverState, hasHover } from 'lib/state/interactions/interaction-state';
+import { InteractionTarget, RasterTarget, VectorTarget } from '@nismod/irv-lib/data-map/types';
+import { hoverState, hasHover } from '@nismod/irv-lib/state/interactions/interaction-state';
 import { showPopulationState } from 'data-layers/regions/state/data-selection';
 
 type InteractionLayer = InteractionTarget<VectorTarget> | InteractionTarget<RasterTarget>;

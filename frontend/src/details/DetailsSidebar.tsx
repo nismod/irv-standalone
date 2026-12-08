@@ -1,8 +1,8 @@
 import { Box } from '@mui/material';
 import { atom, useAtomValue } from 'jotai';
 
-import { sectionStyleValueState, sectionVisibilityState } from 'lib/state/sections';
-import { mapInteractionModeState } from 'lib/state/map-interaction-state';
+import { sectionStyleValueState, sectionVisibilityState } from '@nismod/irv-lib/state/sections';
+import { mapInteractionModeState } from '@nismod/irv-lib/state/map-interaction-state';
 
 import { AdaptationsSidebar } from './adaptations/AdaptationsSidebar';
 import { FeatureSidebar } from './features/FeatureSidebar';

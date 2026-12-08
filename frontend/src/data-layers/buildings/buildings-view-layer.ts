@@ -1,6 +1,6 @@
-import { ViewLayer } from 'lib/data-map/view-layers';
-import { border, fillColor } from 'lib/deck/props/style';
-import { assetDataAccessFunction } from 'lib/data-map/layers/assets/data-access';
+import { ViewLayer } from '@nismod/irv-lib/data-map/view-layers';
+import { border, fillColor } from '@nismod/irv-lib/deck/props/style';
+import { assetDataAccessFunction } from '@nismod/irv-lib/data-map/layers/assets/data-access';
 
 import { assetViewLayer } from 'data-layers/assets/asset-view-layer';
 export function buildingsViewLayer(

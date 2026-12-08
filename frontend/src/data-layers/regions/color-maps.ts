@@ -1,6 +1,6 @@
 import * as d3ScaleChromatic from 'd3-scale-chromatic';
 import * as d3Scale from 'd3-scale';
-import { ColorSpec } from 'lib/data-map/view-layers';
+import { ColorSpec } from '@nismod/irv-lib/data-map/view-layers';
 
 function invertColorScale<T>(colorScale: (t: number) => T) {
   return (i: number) => colorScale(1 - i);

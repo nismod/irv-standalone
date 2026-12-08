@@ -1,8 +1,8 @@
 import { useAtom, useAtomValue } from 'jotai';
 
 import { networksMetadataState } from 'data-layers/networks/state/metadata';
-import { ParamChecklist } from 'lib/controls/params/ParamChecklist';
-import { LayerLabel } from 'lib/sidebar/ui/LayerLabel';
+import { ParamChecklist } from '@nismod/irv-lib/controls/params/ParamChecklist';
+import { LayerLabel } from '@nismod/irv-lib/sidebar/ui/LayerLabel';
 
 import { buildingLayerIdsState, buildingSelectionState } from '../state/data-selection';
 

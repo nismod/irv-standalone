@@ -1,8 +1,8 @@
 import { FC } from 'react';
 import { useAtomValue } from 'jotai';
 
-import { VectorHoverDescription } from 'lib/data-map/types';
-import { DataItem } from 'lib/map/tooltip/detail-components';
+import { VectorHoverDescription } from '@nismod/irv-lib/data-map/types';
+import { DataItem } from '@nismod/irv-lib/map/tooltip/detail-components';
 
 import { REGIONS_METADATA } from './metadata';
 import { showPopulationState } from './state/data-selection';

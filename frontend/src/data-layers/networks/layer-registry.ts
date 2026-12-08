@@ -1,5 +1,5 @@
 import assetLayerRegistry from 'app/config/sidebar/adaptation-sector-layers.json';
-import { CheckboxTreeConfig } from 'lib/controls/checkbox-tree/CheckboxTree';
+import { CheckboxTreeConfig } from '@nismod/irv-lib/controls/checkbox-tree/CheckboxTree';
 
 export interface AssetLayerSelector {
   sector?: string;

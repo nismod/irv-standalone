@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { http, HttpResponse } from 'msw';
 import { useHydrateAtoms } from 'jotai/utils';
 
-import { pixelSelectionState } from 'lib/state/pixel-driller';
+import { pixelSelectionState } from '@nismod/irv-lib/state/pixel-driller';
 import { DownloadDataProvider } from '../download/download-context';
 import { FluvialDataSection } from './fluvial';
 

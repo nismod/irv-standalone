@@ -1,8 +1,8 @@
 import { FC } from 'react';
 import { useAtomValue } from 'jotai';
 
-import { VectorHoverDescription } from 'lib/data-map/types';
-import { VectorHoverDescription as VectorTooltip } from 'lib/map/tooltip/content/VectorHoverDescription';
+import { VectorHoverDescription } from '@nismod/irv-lib/data-map/types';
+import { VectorHoverDescription as VectorTooltip } from '@nismod/irv-lib/map/tooltip/content/VectorHoverDescription';
 import { networksMetadataState } from 'data-layers/networks/state/metadata';
 import { hazardsMetadataState } from 'data-layers/hazards/state/metadata';
 

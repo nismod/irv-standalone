@@ -2,7 +2,7 @@ import { atom } from 'jotai';
 import { atomFamily } from 'jotai-family';
 import { unwrap } from 'jotai/utils';
 
-import { ViewLayerConfigs } from 'lib/data-map/view-layers';
+import { ViewLayerConfigs } from '@nismod/irv-lib/data-map/view-layers';
 
 import { importLayerState } from 'data-layers/state';
 

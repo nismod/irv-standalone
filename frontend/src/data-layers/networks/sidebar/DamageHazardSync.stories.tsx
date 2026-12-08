@@ -7,14 +7,14 @@ import { Provider, createStore, useAtomValue, useSetAtom } from 'jotai';
 import { NetworksSection } from './NetworksSection';
 import { HazardsSection } from 'data-layers/hazards/sidebar/HazardsSection';
 import { hazardSelectionState } from 'data-layers/hazards/state/data-selection';
-import { damageSourceState } from 'lib/state/damage-map';
+import { damageSourceState } from '@nismod/irv-lib/state/damage-map';
 import {
   sectionStyleOptionsState,
   sectionStyleValueState,
   sectionVisibilityState,
   sidebarSectionExpandedState,
-} from 'lib/state/sections';
-import { STORAGE_PREFIX } from 'lib/state/map-view/map-url';
+} from '@nismod/irv-lib/state/sections';
+import { STORAGE_PREFIX } from '@nismod/irv-lib/state/map-view/map-url';
 import { damageScenarioCatalogState } from '../state/damage-scenarios';
 
 const hazards = [

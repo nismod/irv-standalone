@@ -1,15 +1,15 @@
 import { DataFilterExtension } from '@deck.gl/extensions';
 import { createElement } from 'react';
 
-import { VectorTarget } from 'lib/data-map/types';
-import { ViewLayer } from 'lib/data-map/view-layers';
-import { selectableMvtLayer } from 'lib/deck/layers/selectable-mvt-layer';
-import { dataColorMap } from 'lib/deck/props/color-map';
-import { fillColor } from 'lib/deck/props/style';
-import { VectorLegend } from 'lib/map/legend/VectorLegend';
+import { VectorTarget } from '@nismod/irv-lib/data-map/types';
+import { ViewLayer } from '@nismod/irv-lib/data-map/view-layers';
+import { selectableMvtLayer } from '@nismod/irv-lib/deck/layers/selectable-mvt-layer';
+import { dataColorMap } from '@nismod/irv-lib/deck/props/color-map';
+import { fillColor } from '@nismod/irv-lib/deck/props/style';
+import { VectorLegend } from '@nismod/irv-lib/map/legend/VectorLegend';
 
 import { SolutionHoverDescription } from './MarineHoverDescription';
-import { getFeatureId } from 'lib/deck/utils/get-feature-id';
+import { getFeatureId } from '@nismod/irv-lib/deck/utils/get-feature-id';
 
 function filterRange(value: boolean) {
   return value ? [1, 1] : [0, 1];

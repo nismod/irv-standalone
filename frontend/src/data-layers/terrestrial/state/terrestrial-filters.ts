@@ -1,7 +1,7 @@
 import { LandUseOption, TerrestrialLocationFilterType } from 'data-layers/terrestrial/domains';
 import { atom } from 'jotai';
 
-import { atomWithStoredJson } from 'lib/state/map-view/map-url';
+import { atomWithStoredJson } from '@nismod/irv-lib/state/map-view/map-url';
 import { landuseFilterState } from '../sidebar/landuse-tree';
 
 export type TerrestrialLocationFilters = Record<TerrestrialLocationFilterType, boolean>;

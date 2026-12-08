@@ -1,16 +1,15 @@
 import { StoryObj, Meta } from '@storybook/react-vite';
+import { expect, fn, waitFor } from 'storybook/test';
 
 import { AdaptationsSidebar } from './AdaptationsSidebar';
 import { http, HttpResponse } from 'msw';
 import mockItemSearch from 'mocks/details/adaptations/mockItemSearch.json';
 import mockItem from 'mocks/details/adaptations/mockItem.json';
 import rasterSourceDomains from 'mocks/raster_source_domains.json';
-import { type RasterTileSource } from 'lib/api-client';
+import { type RasterTileSource } from '@nismod/irv-lib/api-client';
 
-const API_SEARCH_PATH =
-  location.hostname === 'nismod.github.io'
-    ? '/irv-jamaica/api/map/features/sorted-by/adaptation'
-    : '/api/map/features/sorted-by/adaptation';
+const sortedAdaptationsPath = '/api/map/features/sorted-by/adaptation';
+const sortedAdaptationsRequest = fn();
 
 const meta = {
   title: 'Details/AdaptationsSidebar',
@@ -40,13 +39,14 @@ export const Default: Story = {
             },
           ]),
         ),
-        http.get(API_SEARCH_PATH, ({ request }) => {
+        http.get(sortedAdaptationsPath, ({ request }) => {
           const url = new URL(request.url);
           if (
             url.searchParams.get('sector') === 'power' &&
             url.searchParams.get('field') === 'avoided_ead_mean' &&
             JSON.parse(url.searchParams.get('dimensions')).parameters.rcp === '4.5'
           ) {
+            sortedAdaptationsRequest(url.pathname);
             return HttpResponse.json(mockItemSearch);
           }
           return new HttpResponse(null, { status: 404 });
@@ -62,5 +62,20 @@ export const Default: Story = {
         }),
       ],
     },
+  },
+  play: async ({ mount }) => {
+    sortedAdaptationsRequest.mockClear();
+    // Resolve relative URLs as the browser would on a nested page.
+    const base = document.createElement('base');
+    base.href = '/reports/assets';
+    document.head.prepend(base);
+    try {
+      await mount();
+      await waitFor(() =>
+        expect(sortedAdaptationsRequest).toHaveBeenCalledWith(sortedAdaptationsPath),
+      );
+    } finally {
+      base.remove();
+    }
   },
 };

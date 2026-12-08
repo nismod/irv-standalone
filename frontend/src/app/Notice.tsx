@@ -5,7 +5,7 @@ import { useAtom, useAtomValue } from 'jotai';
 import { atomWithStorage } from 'jotai/utils';
 import Markdown, { type Components } from 'react-markdown';
 
-import { AppLink, ExtLink } from 'lib/nav';
+import { AppLink, ExtLink } from '@nismod/irv-lib/nav';
 import { noticeContentState } from './noticeContent';
 
 const noticeAcceptedDateState = atomWithStorage<Date | null>('notice-accepted', null, {

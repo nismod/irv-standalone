@@ -3,16 +3,16 @@ import { useAtom, useAtomValue } from 'jotai';
 
 import { Alert, Box, IconButton, Typography } from '@mui/material';
 import { SidePanel } from 'details/SidePanel';
-import { ErrorBoundary } from 'lib/react/ErrorBoundary';
-import { MobileTabContentWatcher } from 'lib/map/layouts/tab-has-content';
+import { ErrorBoundary } from '@nismod/irv-lib/react/ErrorBoundary';
+import { MobileTabContentWatcher } from '@nismod/irv-lib/map/layouts/tab-has-content';
 import {
   pixelDrillerDataHeaders,
   pixelDrillerDataState,
   pixelDrillerExportRecords,
   pixelSelectionState,
-} from 'lib/state/pixel-driller';
+} from '@nismod/irv-lib/state/pixel-driller';
 import Close from '@mui/icons-material/Close';
-import { CopyableLink } from 'lib/nav/CopyableLink';
+import { CopyableLink } from '@nismod/irv-lib/nav/CopyableLink';
 import Download from '@mui/icons-material/Download';
 import { DownloadDataProvider, useDownloadDataContext } from './download/download-context';
 import { buildReadmeFile } from './download/download-generators';

@@ -2,8 +2,8 @@ import { Typography } from '@mui/material';
 import { Box } from '@mui/system';
 import { FC } from 'react';
 
-import { ErrorBoundary } from 'lib/react/ErrorBoundary';
-import { MobileTabContentWatcher } from 'lib/map/layouts/tab-has-content';
+import { ErrorBoundary } from '@nismod/irv-lib/react/ErrorBoundary';
+import { MobileTabContentWatcher } from '@nismod/irv-lib/map/layouts/tab-has-content';
 
 import { useSyncConfigState } from 'app/state/data-params';
 import { SidePanel } from 'details/SidePanel';

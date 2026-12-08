@@ -1,7 +1,7 @@
 import { atom } from 'jotai';
 
-import { ViewLayer } from 'lib/data-map/view-layers';
-import { sectionVisibilityState } from 'lib/state/sections';
+import { ViewLayer } from '@nismod/irv-lib/data-map/view-layers';
+import { sectionVisibilityState } from '@nismod/irv-lib/state/sections';
 
 import { regionLevelState, showPopulationState } from './data-selection';
 import { populationViewLayer } from '../population-view-layer';

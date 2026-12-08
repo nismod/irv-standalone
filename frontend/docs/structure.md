@@ -45,12 +45,10 @@ Date: 9 August 2024
         - `data-selection.ts` - Data selection state.
         - `layer.ts` - creates a view layer to display in the map. The app will error if this file doesn't exist.
   - `details/` - UI and logic for displaying details when a vector feature is clicked in the map.
-  - `lib/` - self-contained library code which should be unrelated to the specific
-    datasets/content of the app. **NOTE** there is an ESLint rule enforcing that
-    files inside the `lib` folder cannot import code from any other folder in
-    the project, to enforce the separation between generic and content-specific
-    code.
   - `App.ts` - main React app component.
   - `index.css` - global styles (avoid, set styles in components instead.)
   - `index.tsx` - Vite app entry point.
   - `vite-env.d.ts` - Vite types inclusion.
+- `packages/irv-lib/` - the self-contained [IRV library](../packages/irv-lib/README.md).
+  The app imports its compiled ESM through `@nismod/irv-lib` subpaths. Library code
+  owns its assets and IRV API client. App-specific datasets and pages live under `src/`.

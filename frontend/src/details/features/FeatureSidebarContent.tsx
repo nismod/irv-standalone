@@ -20,14 +20,14 @@ import {
   WastewaterNodeDetails,
   WaterPipelineDetails,
   WaterSupplyNodeDetails,
-} from 'lib/map/tooltip/detail-components';
-import { ColorBox } from 'lib/map/tooltip/content/ColorBox';
+} from '@nismod/irv-lib/map/tooltip/detail-components';
+import { ColorBox } from '@nismod/irv-lib/map/tooltip/content/ColorBox';
 import { DamagesSection } from './damages/DamagesSection';
 import { AdaptationSection } from './adaptation/AdaptationSection';
 import Download from '@mui/icons-material/Download';
-import { downloadFile } from 'lib/helpers';
+import { downloadFile } from '@nismod/irv-lib/helpers';
 import { useAtomValue } from 'jotai';
-import { selectedAssetDetails } from 'lib/state/interactions/interaction-state';
+import { selectedAssetDetails } from '@nismod/irv-lib/state/interactions/interaction-state';
 import { networksMetadataState } from 'data-layers/networks/state/metadata';
 
 const componentMapping: Partial<Record<string, DetailsComponent>> = {

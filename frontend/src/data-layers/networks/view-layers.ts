@@ -1,4 +1,4 @@
-import { makeConfig } from 'lib/helpers';
+import { makeConfig } from '@nismod/irv-lib/helpers';
 import {
   ScaleLevel,
   border,
@@ -8,15 +8,15 @@ import {
   pointRadius,
   fillColor,
   strokeColor,
-} from 'lib/deck/props/style';
+} from '@nismod/irv-lib/deck/props/style';
 
 import { infrastructureViewLayer } from './infrastructure-view-layer';
-import { StyleParams, ViewLayer } from 'lib/data-map/view-layers';
-import { dataColorMap } from 'lib/deck/props/color-map';
-import { getAssetDataAccessor } from 'lib/data-map/layers/assets/data-access';
-import { colorMap } from 'lib/color-map';
+import { StyleParams, ViewLayer } from '@nismod/irv-lib/data-map/view-layers';
+import { dataColorMap } from '@nismod/irv-lib/deck/props/color-map';
+import { getAssetDataAccessor } from '@nismod/irv-lib/data-map/layers/assets/data-access';
+import { colorMap } from '@nismod/irv-lib/color-map';
 import type { NetworksMetadata } from './state/metadata';
-import { iconType } from 'lib/map-shapes/deck-icon';
+import { iconType } from '@nismod/irv-lib/map-shapes/deck-icon';
 
 function withOpacity(color: number[], opacity: number) {
   return [...color.slice(0, 3), Math.round(opacity * 255)];

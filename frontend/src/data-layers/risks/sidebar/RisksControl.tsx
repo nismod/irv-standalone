@@ -10,13 +10,13 @@ import {
 import { useEffect, useMemo } from 'react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 
-import { sectionStyleOptionsState, sectionStyleValueState } from 'lib/state/sections';
+import { sectionStyleOptionsState, sectionStyleValueState } from '@nismod/irv-lib/state/sections';
 
-import { InputSection } from 'lib/sidebar/ui/InputSection';
-import { DataParam } from 'lib/sidebar/ui/params/DataParam';
+import { InputSection } from '@nismod/irv-lib/sidebar/ui/InputSection';
+import { DataParam } from '@nismod/irv-lib/sidebar/ui/params/DataParam';
 
 import { sectorRiskTypes } from 'app/config/sidebar/RISK_DOMAINS';
-import { dataParamState } from 'lib/state/data-params';
+import { dataParamState } from '@nismod/irv-lib/state/data-params';
 import { riskIdsState, risksMetadataState } from '../state/metadata';
 
 function capitalise(string) {

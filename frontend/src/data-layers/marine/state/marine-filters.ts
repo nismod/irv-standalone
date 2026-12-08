@@ -1,5 +1,5 @@
 import { MarineLocationFilterType } from 'data-layers/marine/domains';
-import { atomWithStoredJson } from 'lib/state/map-view/map-url';
+import { atomWithStoredJson } from '@nismod/irv-lib/state/map-view/map-url';
 
 export type MarineLocationFilters = Record<MarineLocationFilterType, boolean>;
 

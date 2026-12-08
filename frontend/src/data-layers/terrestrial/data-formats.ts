@@ -1,4 +1,4 @@
-import { FormatConfig } from 'lib/data-map/view-layers';
+import { FormatConfig } from '@nismod/irv-lib/data-map/view-layers';
 
 const variableLabelLookup = {
   landuse_desc: 'Land Use',

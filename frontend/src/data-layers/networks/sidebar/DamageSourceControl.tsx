@@ -11,27 +11,27 @@ import {
 import { useEffect, useId } from 'react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 
-import { StateEffectRoot } from 'lib/recoil/state-effects/StateEffectRoot';
-import { InputSection } from 'lib/sidebar/ui/InputSection';
+import { StateEffectRoot } from '@nismod/irv-lib/recoil/state-effects/StateEffectRoot';
+import { InputSection } from '@nismod/irv-lib/sidebar/ui/InputSection';
 import {
   damageSourceState,
   damageTypeState,
   damageProtectionStandardState,
-} from 'lib/state/damage-map';
+} from '@nismod/irv-lib/state/damage-map';
 import { damageScenarioState } from '../state/damage-scenarios';
-import { modelParametersState } from 'lib/model-scenarios/state';
-import { ModelParameterControls } from 'lib/model-scenarios/ModelParameterControls';
-import { parameterKey } from 'lib/model-scenarios/scenarios';
+import { modelParametersState } from '@nismod/irv-lib/model-scenarios/state';
+import { ModelParameterControls } from '@nismod/irv-lib/model-scenarios/ModelParameterControls';
+import { parameterKey } from '@nismod/irv-lib/model-scenarios/scenarios';
 import {
   ModelParameterControl,
   type NumericControl,
-} from 'lib/model-scenarios/ModelParameterControl';
+} from '@nismod/irv-lib/model-scenarios/ModelParameterControl';
 import {
   damageScenarioSyncState,
   damageSourceStateEffect,
   damageRasterReturnPeriodsState,
 } from 'app/state/damage-mapping/damage-map';
-import { LayerStylePanel } from 'lib/sidebar/ui/LayerStylePanel';
+import { LayerStylePanel } from '@nismod/irv-lib/sidebar/ui/LayerStylePanel';
 
 import { hazardsMetadataState } from 'data-layers/hazards/state/metadata';
 

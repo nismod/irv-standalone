@@ -1,6 +1,6 @@
 import { Atom } from 'jotai';
 
-import { ViewLayerConfigs } from 'lib/data-map/view-layers';
+import { ViewLayerConfigs } from '@nismod/irv-lib/data-map/view-layers';
 
 export async function importLayerState(type: string): Promise<Atom<ViewLayerConfigs>> {
   const importName = `${type}LayerState`;

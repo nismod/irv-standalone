@@ -1,19 +1,19 @@
 import { createElement } from 'react';
 
 import { population } from './color-maps';
-import { colorMap } from 'lib/color-map';
-import { FieldSpec, ViewLayer } from 'lib/data-map/view-layers';
-import { VectorTarget } from 'lib/data-map/types';
-import { selectableMvtLayer } from 'lib/deck/layers/selectable-mvt-layer';
-import { dataColorMap } from 'lib/deck/props/color-map';
-import { featureProperty } from 'lib/deck/props/data-source';
-import { border, fillColor } from 'lib/deck/props/style';
-import { VectorLegend } from 'lib/map/legend/VectorLegend';
+import { colorMap } from '@nismod/irv-lib/color-map';
+import { FieldSpec, ViewLayer } from '@nismod/irv-lib/data-map/view-layers';
+import { VectorTarget } from '@nismod/irv-lib/data-map/types';
+import { selectableMvtLayer } from '@nismod/irv-lib/deck/layers/selectable-mvt-layer';
+import { dataColorMap } from '@nismod/irv-lib/deck/props/color-map';
+import { featureProperty } from '@nismod/irv-lib/deck/props/data-source';
+import { border, fillColor } from '@nismod/irv-lib/deck/props/style';
+import { VectorLegend } from '@nismod/irv-lib/map/legend/VectorLegend';
 
 import { RegionLevel } from './metadata';
 import { REGIONS_SOURCE } from './source';
 import { RegionHoverDescription } from './RegionHoverDescription';
-import { getFeatureId } from 'lib/deck/utils/get-feature-id';
+import { getFeatureId } from '@nismod/irv-lib/deck/utils/get-feature-id';
 
 export function populationViewLayer(regionLevel: RegionLevel): ViewLayer {
   const source = REGIONS_SOURCE;

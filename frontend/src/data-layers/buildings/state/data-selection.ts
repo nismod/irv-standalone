@@ -1,8 +1,8 @@
 import { atom } from 'jotai';
 import { unwrap } from 'jotai/utils';
 
-import { mapDatasetsList, mapFeatureLayersList } from 'lib/api-client';
-import { atomWithStoredJson } from 'lib/state/map-view/map-url';
+import { mapDatasetsList, mapFeatureLayersList } from '@nismod/irv-lib/api-client';
+import { atomWithStoredJson } from '@nismod/irv-lib/state/map-view/map-url';
 
 export const buildingsStyleState = atom('type');
 

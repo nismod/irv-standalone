@@ -1,7 +1,7 @@
 import { useAtomValue } from 'jotai';
-import { mapViewConfig } from 'lib/state/map-view/map-view-config';
+import { mapViewConfig } from '@nismod/irv-lib/state/map-view/map-view-config';
 import { Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material';
-import { getCurrencySymbol, numFormat, numRangeFormat, unique } from 'lib/helpers';
+import { getCurrencySymbol, numFormat, numRangeFormat, unique } from '@nismod/irv-lib/helpers';
 const padding = { px: 0.25, py: 0.25 };
 export const DamageTable = ({ damages }) => {
   const currency = useAtomValue(mapViewConfig).app.currency;

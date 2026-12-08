@@ -1,6 +1,6 @@
 import * as d3ScaleChromatic from 'd3-scale-chromatic';
 import * as d3Scale from 'd3-scale';
-import { ColorSpec } from 'lib/data-map/view-layers';
+import { ColorSpec } from '@nismod/irv-lib/data-map/view-layers';
 
 const NODATA_COLOR = 'rgba(200, 200, 200, 0.5)';
 

@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test';
 import { useEffect } from 'react';
 import { useAtom } from 'jotai';
 
-import { selectionState } from 'lib/state/interactions/interaction-state';
+import { selectionState } from '@nismod/irv-lib/state/interactions/interaction-state';
 import mockRegion from 'mocks/details/regions/mockRegion.json';
 import { RegionDetails } from './RegionDetails';
 

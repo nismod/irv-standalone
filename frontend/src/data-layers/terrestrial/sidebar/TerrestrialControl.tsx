@@ -1,7 +1,7 @@
 import { FormControl, FormLabel, Slider } from '@mui/material';
-import { ParamChecklist } from 'lib/controls/params/ParamChecklist';
+import { ParamChecklist } from '@nismod/irv-lib/controls/params/ParamChecklist';
 import { useAtom } from 'jotai';
-import { InputSection } from 'lib/sidebar/ui/InputSection';
+import { InputSection } from '@nismod/irv-lib/sidebar/ui/InputSection';
 
 import { TerrestrialLocationFilterType, TERRESTRIAL_LOCATION_FILTERS } from '../domains';
 import { terrestrialNonLandUseFiltersState } from '../state/terrestrial-filters';

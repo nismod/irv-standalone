@@ -5,7 +5,7 @@ import {
   pixelDrillerDataHeaders,
   pixelDrillerDataRows,
   pixelDrillerDataRPs,
-} from 'lib/state/pixel-driller';
+} from '@nismod/irv-lib/state/pixel-driller';
 
 import './pixel-data-grid.css';
 

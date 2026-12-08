@@ -1,4 +1,4 @@
-import { ValueLabel } from 'lib/controls/params/value-label';
+import { ValueLabel } from '@nismod/irv-lib/controls/params/value-label';
 
 export const DROUGHT_OPTIONS_VARIABLES = [
   'cost_jmd',

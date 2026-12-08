@@ -1,4 +1,4 @@
-import { DataParamGroupConfig } from 'lib/controls/data-params';
+import { DataParamGroupConfig } from '@nismod/irv-lib/controls/data-params';
 
 export interface RiskParams {
   sector: string;

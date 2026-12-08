@@ -1,0 +1,447 @@
+{
+  "name": "@nismod/irv-lib",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    "./api-client": {
+      "types": "./dist/types/api-client/index.d.ts",
+      "import": "./dist/esm/api-client/index.js"
+    },
+    "./asset-list/ExpandableRow": {
+      "types": "./dist/types/asset-list/ExpandableRow.d.ts",
+      "import": "./dist/esm/asset-list/ExpandableRow.js"
+    },
+    "./asset-list/FieldSpecControl": {
+      "types": "./dist/types/asset-list/FieldSpecControl.d.ts",
+      "import": "./dist/esm/asset-list/FieldSpecControl.js"
+    },
+    "./asset-list/SortedAssetTable": {
+      "types": "./dist/types/asset-list/SortedAssetTable.d.ts",
+      "import": "./dist/esm/asset-list/SortedAssetTable.js"
+    },
+    "./asset-list/use-sorted-features": {
+      "types": "./dist/types/asset-list/use-sorted-features.d.ts",
+      "import": "./dist/esm/asset-list/use-sorted-features.js"
+    },
+    "./auth/use-auth-session": {
+      "types": "./dist/types/auth/use-auth-session.d.ts",
+      "import": "./dist/esm/auth/use-auth-session.js"
+    },
+    "./bounding-box": {
+      "types": "./dist/types/bounding-box.d.ts",
+      "import": "./dist/esm/bounding-box.js"
+    },
+    "./color-map": {
+      "types": "./dist/types/color-map.d.ts",
+      "import": "./dist/esm/color-map.js"
+    },
+    "./controls/CustomSlider": {
+      "types": "./dist/types/controls/CustomSlider.d.ts",
+      "import": "./dist/esm/controls/CustomSlider.js"
+    },
+    "./controls/ParamDropdown": {
+      "types": "./dist/types/controls/ParamDropdown.d.ts",
+      "import": "./dist/esm/controls/ParamDropdown.js"
+    },
+    "./controls/accordion-toggle/ToggleSection": {
+      "types": "./dist/types/controls/accordion-toggle/ToggleSection.d.ts",
+      "import": "./dist/esm/controls/accordion-toggle/ToggleSection.js"
+    },
+    "./controls/checkbox-tree/CheckboxTree": {
+      "types": "./dist/types/controls/checkbox-tree/CheckboxTree.d.ts",
+      "import": "./dist/esm/controls/checkbox-tree/CheckboxTree.js"
+    },
+    "./controls/checkbox-tree/tree-node": {
+      "types": "./dist/types/controls/checkbox-tree/tree-node.d.ts",
+      "import": "./dist/esm/controls/checkbox-tree/tree-node.js"
+    },
+    "./controls/data-params": {
+      "types": "./dist/types/controls/data-params.d.ts",
+      "import": "./dist/esm/controls/data-params.js"
+    },
+    "./controls/params/ParamChecklist": {
+      "types": "./dist/types/controls/params/ParamChecklist.d.ts",
+      "import": "./dist/esm/controls/params/ParamChecklist.js"
+    },
+    "./controls/params/value-label": {
+      "types": "./dist/types/controls/params/value-label.d.ts",
+      "import": "./dist/esm/controls/params/value-label.js"
+    },
+    "./data-map/BaseMap": {
+      "types": "./dist/types/data-map/BaseMap.d.ts",
+      "import": "./dist/esm/data-map/BaseMap.js"
+    },
+    "./data-map/DataMap": {
+      "types": "./dist/types/data-map/DataMap.d.ts",
+      "import": "./dist/esm/data-map/DataMap.js"
+    },
+    "./data-map/DataMapTooltip": {
+      "types": "./dist/types/data-map/DataMapTooltip.d.ts",
+      "import": "./dist/esm/data-map/DataMapTooltip.js"
+    },
+    "./data-map/layer-order": {
+      "types": "./dist/types/data-map/layer-order.d.ts",
+      "import": "./dist/esm/data-map/layer-order.js"
+    },
+    "./data-map/layers/assets/asset-view-layer": {
+      "types": "./dist/types/data-map/layers/assets/asset-view-layer.d.ts",
+      "import": "./dist/esm/data-map/layers/assets/asset-view-layer.js"
+    },
+    "./data-map/layers/assets/data-access": {
+      "types": "./dist/types/data-map/layers/assets/data-access.d.ts",
+      "import": "./dist/esm/data-map/layers/assets/data-access.js"
+    },
+    "./data-map/layers/assets/source": {
+      "types": "./dist/types/data-map/layers/assets/source.d.ts",
+      "import": "./dist/esm/data-map/layers/assets/source.js"
+    },
+    "./data-map/types": {
+      "types": "./dist/types/data-map/types.d.ts",
+      "import": "./dist/esm/data-map/types.js"
+    },
+    "./data-map/view-layers": {
+      "types": "./dist/types/data-map/view-layers.d.ts",
+      "import": "./dist/esm/data-map/view-layers.js"
+    },
+    "./deck/layers/base": {
+      "types": "./dist/types/deck/layers/base.d.ts",
+      "import": "./dist/esm/deck/layers/base.js"
+    },
+    "./deck/layers/bounding-box-layer": {
+      "types": "./dist/types/deck/layers/bounding-box-layer.d.ts",
+      "import": "./dist/esm/deck/layers/bounding-box-layer.js"
+    },
+    "./deck/layers/raster-tile-layer": {
+      "types": "./dist/types/deck/layers/raster-tile-layer.d.ts",
+      "import": "./dist/esm/deck/layers/raster-tile-layer.js"
+    },
+    "./deck/layers/selectable-mvt-layer": {
+      "types": "./dist/types/deck/layers/selectable-mvt-layer.d.ts",
+      "import": "./dist/esm/deck/layers/selectable-mvt-layer.js"
+    },
+    "./deck/props/color-map": {
+      "types": "./dist/types/deck/props/color-map.d.ts",
+      "import": "./dist/esm/deck/props/color-map.js"
+    },
+    "./deck/props/data-source": {
+      "types": "./dist/types/deck/props/data-source.d.ts",
+      "import": "./dist/esm/deck/props/data-source.js"
+    },
+    "./deck/props/getters": {
+      "types": "./dist/types/deck/props/getters.d.ts",
+      "import": "./dist/esm/deck/props/getters.js"
+    },
+    "./deck/props/style": {
+      "types": "./dist/types/deck/props/style.d.ts",
+      "import": "./dist/esm/deck/props/style.js"
+    },
+    "./deck/utils/get-feature-id": {
+      "types": "./dist/types/deck/utils/get-feature-id.d.ts",
+      "import": "./dist/esm/deck/utils/get-feature-id.js"
+    },
+    "./helpers": {
+      "types": "./dist/types/helpers.d.ts",
+      "import": "./dist/esm/helpers.js"
+    },
+    "./hooks/scroll-to-top": {
+      "types": "./dist/types/hooks/scroll-to-top.d.ts",
+      "import": "./dist/esm/hooks/scroll-to-top.js"
+    },
+    "./hooks/use-select": {
+      "types": "./dist/types/hooks/use-select.d.ts",
+      "import": "./dist/esm/hooks/use-select.js"
+    },
+    "./map-shapes/ShapeLegend": {
+      "types": "./dist/types/map-shapes/ShapeLegend.d.ts",
+      "import": "./dist/esm/map-shapes/ShapeLegend.js"
+    },
+    "./map-shapes/deck-icon": {
+      "types": "./dist/types/map-shapes/deck-icon.d.ts",
+      "import": "./dist/esm/map-shapes/deck-icon.js"
+    },
+    "./map/MapBoundsFitter": {
+      "types": "./dist/types/map/MapBoundsFitter.d.ts",
+      "import": "./dist/esm/map/MapBoundsFitter.js"
+    },
+    "./map/hud/MapHud": {
+      "types": "./dist/types/map/hud/MapHud.d.ts",
+      "import": "./dist/esm/map/hud/MapHud.js"
+    },
+    "./map/hud/MapHudRegion": {
+      "types": "./dist/types/map/hud/MapHudRegion.d.ts",
+      "import": "./dist/esm/map/hud/MapHudRegion.js"
+    },
+    "./map/hud/map-controls": {
+      "types": "./dist/types/map/hud/map-controls.d.ts",
+      "import": "./dist/esm/map/hud/map-controls.js"
+    },
+    "./map/layouts/tab-has-content": {
+      "types": "./dist/types/map/layouts/tab-has-content.d.ts",
+      "import": "./dist/esm/map/layouts/tab-has-content.js"
+    },
+    "./map/legend/MapLegend": {
+      "types": "./dist/types/map/legend/MapLegend.d.ts",
+      "import": "./dist/esm/map/legend/MapLegend.js"
+    },
+    "./map/legend/RasterLegend": {
+      "types": "./dist/types/map/legend/RasterLegend.d.ts",
+      "import": "./dist/esm/map/legend/RasterLegend.js"
+    },
+    "./map/legend/VectorLegend": {
+      "types": "./dist/types/map/legend/VectorLegend.d.ts",
+      "import": "./dist/esm/map/legend/VectorLegend.js"
+    },
+    "./map/pixel-driller/InteractionModeSelector": {
+      "types": "./dist/types/map/pixel-driller/InteractionModeSelector.d.ts",
+      "import": "./dist/esm/map/pixel-driller/InteractionModeSelector.js"
+    },
+    "./map/pixel-driller/LocationMarker": {
+      "types": "./dist/types/map/pixel-driller/LocationMarker.d.ts",
+      "import": "./dist/esm/map/pixel-driller/LocationMarker.js"
+    },
+    "./map/place-search/MapSearch": {
+      "types": "./dist/types/map/place-search/MapSearch.d.ts",
+      "import": "./dist/esm/map/place-search/MapSearch.js"
+    },
+    "./map/place-search/use-place-search": {
+      "types": "./dist/types/map/place-search/use-place-search.d.ts",
+      "import": "./dist/esm/map/place-search/use-place-search.js"
+    },
+    "./map/tooltip/DataDescription": {
+      "types": "./dist/types/map/tooltip/DataDescription.d.ts",
+      "import": "./dist/esm/map/tooltip/DataDescription.js"
+    },
+    "./map/tooltip/TooltipContent": {
+      "types": "./dist/types/map/tooltip/TooltipContent.d.ts",
+      "import": "./dist/esm/map/tooltip/TooltipContent.js"
+    },
+    "./map/tooltip/content/ColorBox": {
+      "types": "./dist/types/map/tooltip/content/ColorBox.d.ts",
+      "import": "./dist/esm/map/tooltip/content/ColorBox.js"
+    },
+    "./map/tooltip/content/RasterHoverDescription": {
+      "types": "./dist/types/map/tooltip/content/RasterHoverDescription.d.ts",
+      "import": "./dist/esm/map/tooltip/content/RasterHoverDescription.js"
+    },
+    "./map/tooltip/content/VectorHoverDescription": {
+      "types": "./dist/types/map/tooltip/content/VectorHoverDescription.d.ts",
+      "import": "./dist/esm/map/tooltip/content/VectorHoverDescription.js"
+    },
+    "./map/tooltip/detail-components": {
+      "types": "./dist/types/map/tooltip/detail-components.d.ts",
+      "import": "./dist/esm/map/tooltip/detail-components.js"
+    },
+    "./model-scenarios/ModelParameterControl": {
+      "types": "./dist/types/model-scenarios/ModelParameterControl.d.ts",
+      "import": "./dist/esm/model-scenarios/ModelParameterControl.js"
+    },
+    "./model-scenarios/ModelParameterControls": {
+      "types": "./dist/types/model-scenarios/ModelParameterControls.d.ts",
+      "import": "./dist/esm/model-scenarios/ModelParameterControls.js"
+    },
+    "./model-scenarios/scenarios": {
+      "types": "./dist/types/model-scenarios/scenarios.d.ts",
+      "import": "./dist/esm/model-scenarios/scenarios.js"
+    },
+    "./model-scenarios/state": {
+      "types": "./dist/types/model-scenarios/state.d.ts",
+      "import": "./dist/esm/model-scenarios/state.js"
+    },
+    "./nav": {
+      "types": "./dist/types/nav.d.ts",
+      "import": "./dist/esm/nav.js"
+    },
+    "./nav/CopyableLink": {
+      "types": "./dist/types/nav/CopyableLink.d.ts",
+      "import": "./dist/esm/nav/CopyableLink.js"
+    },
+    "./nested-config/flatten-config": {
+      "types": "./dist/types/nested-config/flatten-config.d.ts",
+      "import": "./dist/esm/nested-config/flatten-config.js"
+    },
+    "./react/ErrorBoundary": {
+      "types": "./dist/types/react/ErrorBoundary.d.ts",
+      "import": "./dist/esm/react/ErrorBoundary.js"
+    },
+    "./react/with-props": {
+      "types": "./dist/types/react/with-props.d.ts",
+      "import": "./dist/esm/react/with-props.js"
+    },
+    "./recoil/state-effects/StateEffectRoot": {
+      "types": "./dist/types/recoil/state-effects/StateEffectRoot.d.ts",
+      "import": "./dist/esm/recoil/state-effects/StateEffectRoot.js"
+    },
+    "./recoil/state-effects/types": {
+      "types": "./dist/types/recoil/state-effects/types.d.ts",
+      "import": "./dist/esm/recoil/state-effects/types.js"
+    },
+    "./recoil/state-effects/use-state-effect": {
+      "types": "./dist/types/recoil/state-effects/use-state-effect.d.ts",
+      "import": "./dist/esm/recoil/state-effects/use-state-effect.js"
+    },
+    "./recoil/sync-state": {
+      "types": "./dist/types/recoil/sync-state.d.ts",
+      "import": "./dist/esm/recoil/sync-state.js"
+    },
+    "./sidebar/SidebarPanel": {
+      "types": "./dist/types/sidebar/SidebarPanel.d.ts",
+      "import": "./dist/esm/sidebar/SidebarPanel.js"
+    },
+    "./sidebar/StyleSelection": {
+      "types": "./dist/types/sidebar/StyleSelection.d.ts",
+      "import": "./dist/esm/sidebar/StyleSelection.js"
+    },
+    "./sidebar/ui/InputRow": {
+      "types": "./dist/types/sidebar/ui/InputRow.d.ts",
+      "import": "./dist/esm/sidebar/ui/InputRow.js"
+    },
+    "./sidebar/ui/InputSection": {
+      "types": "./dist/types/sidebar/ui/InputSection.d.ts",
+      "import": "./dist/esm/sidebar/ui/InputSection.js"
+    },
+    "./sidebar/ui/LayerLabel": {
+      "types": "./dist/types/sidebar/ui/LayerLabel.d.ts",
+      "import": "./dist/esm/sidebar/ui/LayerLabel.js"
+    },
+    "./sidebar/ui/LayerStylePanel": {
+      "types": "./dist/types/sidebar/ui/LayerStylePanel.d.ts",
+      "import": "./dist/esm/sidebar/ui/LayerStylePanel.js"
+    },
+    "./sidebar/ui/SidebarPanelSection": {
+      "types": "./dist/types/sidebar/ui/SidebarPanelSection.d.ts",
+      "import": "./dist/esm/sidebar/ui/SidebarPanelSection.js"
+    },
+    "./sidebar/ui/params/DataParam": {
+      "types": "./dist/types/sidebar/ui/params/DataParam.d.ts",
+      "import": "./dist/esm/sidebar/ui/params/DataParam.js"
+    },
+    "./sidebar/ui/params/EpochControl": {
+      "types": "./dist/types/sidebar/ui/params/EpochControl.d.ts",
+      "import": "./dist/esm/sidebar/ui/params/EpochControl.js"
+    },
+    "./sidebar/ui/params/RCPControl": {
+      "types": "./dist/types/sidebar/ui/params/RCPControl.d.ts",
+      "import": "./dist/esm/sidebar/ui/params/RCPControl.js"
+    },
+    "./sidebar/ui/params/ReturnPeriodControl": {
+      "types": "./dist/types/sidebar/ui/params/ReturnPeriodControl.d.ts",
+      "import": "./dist/esm/sidebar/ui/params/ReturnPeriodControl.js"
+    },
+    "./state/damage-map": {
+      "types": "./dist/types/state/damage-map.d.ts",
+      "import": "./dist/esm/state/damage-map.js"
+    },
+    "./state/data-params": {
+      "types": "./dist/types/state/data-params.d.ts",
+      "import": "./dist/esm/state/data-params.js"
+    },
+    "./state/interactions/interaction-state": {
+      "types": "./dist/types/state/interactions/interaction-state.d.ts",
+      "import": "./dist/esm/state/interactions/interaction-state.js"
+    },
+    "./state/layers/view-layers": {
+      "types": "./dist/types/state/layers/view-layers.d.ts",
+      "import": "./dist/esm/state/layers/view-layers.js"
+    },
+    "./state/map-interaction-state": {
+      "types": "./dist/types/state/map-interaction-state.d.ts",
+      "import": "./dist/esm/state/map-interaction-state.js"
+    },
+    "./state/map-view/map-url": {
+      "types": "./dist/types/state/map-view/map-url.d.ts",
+      "import": "./dist/esm/state/map-view/map-url.js"
+    },
+    "./state/map-view/map-view-config": {
+      "types": "./dist/types/state/map-view/map-view-config.d.ts",
+      "import": "./dist/esm/state/map-view/map-view-config.js"
+    },
+    "./state/map-view/map-view-state": {
+      "types": "./dist/types/state/map-view/map-view-state.d.ts",
+      "import": "./dist/esm/state/map-view/map-view-state.js"
+    },
+    "./state/pixel-driller": {
+      "types": "./dist/types/state/pixel-driller.d.ts",
+      "import": "./dist/esm/state/pixel-driller.js"
+    },
+    "./state/protected-features": {
+      "types": "./dist/types/state/protected-features.d.ts",
+      "import": "./dist/esm/state/protected-features.js"
+    },
+    "./state/sections": {
+      "types": "./dist/types/state/sections.d.ts",
+      "import": "./dist/esm/state/sections.js"
+    },
+    "./maplibre.css": "./dist/esm/maplibre.css"
+  },
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "watch:esm": "vite build --watch --no-emptyOutDir",
+    "watch:types": "tsc -p tsconfig.build.json --watch",
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "generate-client": "openapi-ts"
+  },
+  "dependencies": {
+    "@loaders.gl/core": "^4.3.3",
+    "@loaders.gl/images": "^4.3.3",
+    "@loaders.gl/wkt": "^4.3.3",
+    "@mui/icons-material": "^7.0.0",
+    "@mui/x-tree-view": "^8.2.0",
+    "@turf/bbox": "^7.2.0",
+    "@turf/bbox-polygon": "^7.2.0",
+    "@turf/buffer": "^7.2.0",
+    "@types/d3-scale": "^4.0.2",
+    "@types/geojson": "^7946.0.8",
+    "@types/lodash": "^4.14.173",
+    "d3-array": "^3.2.4",
+    "d3-color": "^3.1.0",
+    "d3-scale": "^4.0.2",
+    "jotai-family": "^1.0.1",
+    "jotai-location": "^0.6.2",
+    "json-stable-stringify": "^1.0.1",
+    "lodash": "^4.18.1",
+    "usehooks-ts": "^3.1.1"
+  },
+  "peerDependencies": {
+    "@deck.gl/core": "^9.4.1",
+    "@deck.gl/extensions": "^9.1.4",
+    "@deck.gl/maplibre": "^9.4.1",
+    "@emotion/react": "^11.7.1",
+    "@emotion/styled": "^11.6.0",
+    "@luma.gl/core": "^9.4.2",
+    "@mui/material": "^7.0.0",
+    "@mui/system": "^7.3.11",
+    "@tanstack/react-query": "^5.69.0",
+    "@types/react": "^19.2.14",
+    "deck.gl": "^9.1.4",
+    "jotai": "^3.0.2",
+    "maplibre-gl": "6.19.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "react-map-gl": "^8.0.1",
+    "react-router-dom": "^7.4.1"
+  },
+  "peerDependenciesMeta": {
+    "@types/react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "^0.99.0",
+    "@rollup/plugin-url": "^8.0.2",
+    "@svgr/rollup": "^8.1.0",
+    "@types/d3-array": "^3.0.2",
+    "@types/d3-color": "^3.0.2",
+    "@types/json-stable-stringify": "^1.0.34",
+    "@types/node": "^24.12.0",
+    "@types/react": "^19.2.14",
+    "typescript": "^5.8.2",
+    "vite": "^8.0.5",
+    "vitest": "^5.1.1"
+  }
+}

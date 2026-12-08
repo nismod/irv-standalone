@@ -10,7 +10,7 @@ import storybook from 'eslint-plugin-storybook';
 
 export default [
   {
-    ignores: ['src/lib/api-client'],
+    ignores: ['packages/irv-lib/src/api-client/**', 'packages/irv-lib/dist/**'],
   },
   js.configs.recommended,
   reactRecommended,
@@ -32,7 +32,8 @@ export default [
       'import/resolver': {
         typescript: {
           // https://github.com/import-js/eslint-plugin-import/issues/1872#issuecomment-789895457
-          project: '.',
+          project: ['./tsconfig.json', './packages/irv-lib/tsconfig.json'],
+          noWarnOnMultipleProjects: true,
           // Jotai v3 otherwise resolves every subpath to its TypeScript-version error stub.
           conditionNames: ['types@>=5.5', ...defaultConditionNames],
         },
@@ -56,13 +57,26 @@ export default [
         {
           zones: [
             {
-              target: './src/lib/',
-              from: './src/',
-              except: ['./lib/'],
-              message: 'Code in src/lib  cannot import code from other folders!',
+              target: './packages/irv-lib/src',
+              from: ['./src', './.storybook'],
+              message: 'The IRV library cannot import frontend application code.',
+            },
+            {
+              target: ['./src', './.storybook'],
+              from: './packages/irv-lib/src',
+              message: 'Import IRV library code through @nismod/irv-lib package exports.',
             },
           ],
         },
+      ],
+    },
+  },
+  {
+    files: ['packages/irv-lib/src/**/*.{ts,tsx}'],
+    rules: {
+      'import/no-extraneous-dependencies': [
+        'error',
+        { packageDir: './packages/irv-lib', devDependencies: ['**/*.test.{ts,tsx}'] },
       ],
     },
   },

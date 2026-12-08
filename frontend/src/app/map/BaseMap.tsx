@@ -1,9 +1,12 @@
 import { FC, ReactNode } from 'react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 
-import { mapViewConfig } from 'lib/state/map-view/map-view-config';
-import { mapViewStateState, nonCoordsMapViewStateState } from 'lib/state/map-view/map-view-state';
-import { BaseMap } from 'lib/data-map/BaseMap';
+import { mapViewConfig } from '@nismod/irv-lib/state/map-view/map-view-config';
+import {
+  mapViewStateState,
+  nonCoordsMapViewStateState,
+} from '@nismod/irv-lib/state/map-view/map-view-state';
+import { BaseMap } from '@nismod/irv-lib/data-map/BaseMap';
 
 import { backgroundState, showLabelsState } from './layers/layers-state';
 import { useBasemapStyle } from './use-basemap-style';

@@ -12,8 +12,8 @@ import { RegionsSection } from 'data-layers/regions/sidebar/RegionsSection';
 import { RisksSection } from 'data-layers/risks/sidebar/RisksSection';
 import { MarineSection } from 'data-layers/marine/sidebar/MarineSection';
 import { TerrestrialSection } from 'data-layers/terrestrial/sidebar/TerrestrialSection';
-import { ErrorBoundary } from 'lib/react/ErrorBoundary';
-import { MobileTabContentWatcher } from 'lib/map/layouts/tab-has-content';
+import { ErrorBoundary } from '@nismod/irv-lib/react/ErrorBoundary';
+import { MobileTabContentWatcher } from '@nismod/irv-lib/map/layouts/tab-has-content';
 
 const viewLabels = {
   exposure: 'Exposure',

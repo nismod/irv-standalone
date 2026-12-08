@@ -1,11 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStore, type PrimitiveAtom } from 'jotai';
-import * as api from 'lib/api-client';
-import * as sdk from 'lib/api-client/sdk.gen';
-import { modelParametersState } from 'lib/model-scenarios/state';
-import { dataParamState, syncExternalConfigState } from 'lib/state/data-params';
-import { damageSourceState, damageTypeState } from 'lib/state/damage-map';
-import { mapViewConfig } from 'lib/state/map-view/map-view-config';
+import * as api from '@nismod/irv-lib/api-client';
+import { modelParametersState } from '@nismod/irv-lib/model-scenarios/state';
+import { dataParamState, syncExternalConfigState } from '@nismod/irv-lib/state/data-params';
+import { damageSourceState, damageTypeState } from '@nismod/irv-lib/state/damage-map';
+import { mapViewConfig } from '@nismod/irv-lib/state/map-view/map-view-config';
 import { networksStyleState, selectedNetworkLayerIdsState } from './data-selection';
 import { damageScenarioState, damagesFieldState } from './damage-scenarios';
 import { getAssetDataFormats } from 'data-layers/assets/data-formats';
@@ -13,8 +12,8 @@ import { adaptationFieldSpecState, adaptationFieldState } from './layer';
 import {
   protectedFeatureAdaptationOptionsState,
   protectedFeatureScenarioState,
-} from 'lib/state/protected-features';
-import { selectionState } from 'lib/state/interactions/interaction-state';
+} from '@nismod/irv-lib/state/protected-features';
+import { selectionState } from '@nismod/irv-lib/state/interactions/interaction-state';
 import { damageSourceStateEffect } from 'app/state/damage-mapping/damage-map';
 import { hazardSelectionState } from 'data-layers/hazards/state/data-selection';
 import { matchRasterScenario } from 'data-layers/hazards/raster-scenario';
@@ -22,7 +21,7 @@ import { HAZARD_SOURCE } from 'data-layers/hazards/source';
 import { hazardsMetadataState, hazardsMapOrderState } from 'data-layers/hazards/state/metadata';
 import { hazardDomainState } from 'data-layers/hazards/state/domains';
 import { hazardVisibilityState } from 'data-layers/hazards/state/hazard-visibility';
-import type { RasterLayer } from 'lib/api-client';
+import type { RasterLayer } from '@nismod/irv-lib/api-client';
 
 vi.mock('./data-selection', async () => {
   const { atom } = await import('jotai');
@@ -39,12 +38,12 @@ vi.mock('data-layers/hazards/state/metadata', async (importOriginal) => {
   const { atom } = await import('jotai');
   return { ...actual, hazardsMetadataState: atom({}), hazardsMapOrderState: atom([]) };
 });
-vi.mock('lib/state/interactions/interaction-state', async () => {
+vi.mock('@nismod/irv-lib/state/interactions/interaction-state', async () => {
   const { atom } = await import('jotai');
   const { atomFamily } = await import('jotai-family');
   return { selectionState: atomFamily(() => atom({ target: { feature: { id: 123 } } })) };
 });
-vi.mock('lib/state/map-view/map-url', async () => {
+vi.mock('@nismod/irv-lib/state/map-view/map-url', async () => {
   const { atom } = await import('jotai');
   return {
     atomWithStoredBool: (_name, value) => atom(value),
@@ -54,7 +53,7 @@ vi.mock('lib/state/map-view/map-url', async () => {
     setUrlParam: vi.fn(),
   };
 });
-vi.mock('lib/state/map-view/map-view-config', async () => {
+vi.mock('@nismod/irv-lib/state/map-view/map-view-config', async () => {
   const { atom } = await import('jotai');
   return {
     mapViewConfig: atom({
@@ -534,7 +533,7 @@ describe('model scenario query flow', () => {
       ],
     } as never);
     const request = vi
-      .spyOn(sdk, 'mapFeaturesProtectedByList')
+      .spyOn(api, 'mapFeaturesProtectedByList')
       .mockResolvedValue({ data: [] } as never);
     const store = createStore();
     store.set(dataParamState({ group: 'adaptation', param: 'sector' }), 'energy');

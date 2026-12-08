@@ -1,9 +1,9 @@
 import { KeyboardEvent as ReactKeyboardEvent, useMemo } from 'react';
 import { ToggleButton, ToggleButtonGroup } from '@mui/material';
 
-import { unique } from 'lib/helpers';
-import { useSelect } from 'lib/hooks/use-select';
-import type { PixelDataRecord } from 'lib/state/pixel-driller';
+import { unique } from '@nismod/irv-lib/helpers';
+import { useSelect } from '@nismod/irv-lib/hooks/use-select';
+import type { PixelDataRecord } from '@nismod/irv-lib/state/pixel-driller';
 import { ReturnPeriodDamageChart } from 'details/features/damages/ReturnPeriodDamageChart';
 
 type EpochReturnPeriodChartProps = {

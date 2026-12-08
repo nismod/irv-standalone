@@ -1,4 +1,4 @@
-import { makeConfig } from 'lib/helpers';
+import { makeConfig } from '@nismod/irv-lib/helpers';
 import { atom } from 'jotai';
 
 const fetchStylesConfig = async () => {

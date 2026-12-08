@@ -1,0 +1,156 @@
+import forEach from 'lodash/forEach';
+import { WritableAtom, PrimitiveAtom, atom } from 'jotai';
+import { RESET } from 'jotai/utils';
+import { atomFamily } from 'jotai-family';
+
+import { createClient } from '../../api-client/client';
+import { mapFeaturesRetrieve } from '../../api-client/sdk.gen';
+import { InteractionLayer, VectorTarget } from '../../data-map/types';
+import { ViewLayer } from '../../data-map/view-layers';
+
+type IT = InteractionLayer | InteractionLayer[];
+
+export function hasHover(target: IT) {
+  if (Array.isArray(target)) {
+    return target.length > 0;
+  }
+  return !!target;
+}
+
+export const hoverState = atomFamily(() => atom(null as IT | null));
+
+export const hoverPositionState = atom(null) as WritableAtom<
+  [number, number] | null,
+  unknown[],
+  void
+>;
+
+function readFromUrl(param: string) {
+  const url = new URL(window.location.href);
+  return url.searchParams.get(param)?.split('.') || [];
+}
+
+function writeToUrl(param: string, featureId: number, viewLayerId: string) {
+  const url = new URL(window.location.href);
+  if (featureId) {
+    const value = `${viewLayerId}.${featureId}`;
+    url.searchParams.set(param, value);
+  } else {
+    url.searchParams.delete(param);
+  }
+  window.history.replaceState({}, '', url.toString());
+}
+
+const selectionBaseState = atomFamily((id: string): PrimitiveAtom<InteractionLayer | null> => {
+  const baseAtom = atom(null as InteractionLayer | null);
+  baseAtom.onMount = (set) => {
+    // Initialise from URL on first subscription (equivalent to effect trigger === 'get').
+    const param = `selected${id}`;
+    const [viewLayerId, featureId] = readFromUrl(param);
+    if (viewLayerId && featureId) {
+      set({
+        interactionGroup: id,
+        interactionStyle: 'vector', // raster selection is not supported at present.
+        viewLayer: { id: viewLayerId } as ViewLayer,
+        target: { feature: { id: parseInt(featureId) } } as unknown as VectorTarget,
+      });
+    }
+  };
+  return baseAtom;
+});
+
+/**
+ * Selection state for interaction groups, including selected layer and feature for each group.
+ */
+export const selectionState = atomFamily((id: string) =>
+  atom(
+    (get) => get(selectionBaseState(id)),
+    (_get, set, newSelection: InteractionLayer | typeof RESET) => {
+      if (newSelection === RESET) {
+        set(selectionBaseState(id), null);
+        return;
+      }
+      // regions and solutions aren't supported yet.
+      if (id === 'assets') {
+        const vectorTarget = newSelection?.target as VectorTarget;
+        writeToUrl(
+          `selected${id}`,
+          vectorTarget?.feature?.id as number,
+          newSelection?.viewLayer?.id,
+        );
+      }
+      set(selectionBaseState(id), newSelection);
+    },
+  ),
+);
+
+const apiClient = createClient({
+  baseUrl: '/api',
+});
+
+/**
+ * Fetch the details of a selected asset feature from the API.
+ */
+export const selectedAssetDetails = atomFamily((featureId: number) =>
+  atom(async () => {
+    const { data } = await mapFeaturesRetrieve({
+      client: apiClient,
+      path: {
+        id: featureId,
+      },
+    });
+    return data;
+  }),
+);
+
+type AllowedGroupLayers = Record<string, string[]>;
+
+const allowedGroupLayersImpl = atom<AllowedGroupLayers>({});
+
+function filterOneOrArray<T>(items: T | T[], filter: (item: T) => boolean) {
+  if (Array.isArray(items)) {
+    return items.filter(filter);
+  } else {
+    return items && filter(items) ? items : null;
+  }
+}
+
+function filterTargets(oldHoverTargets: IT, allowedLayers: string[]): IT {
+  const newLayerFilter = new Set(allowedLayers);
+  return filterOneOrArray(oldHoverTargets, (target) => newLayerFilter.has(target.viewLayer.id));
+}
+
+export const allowedGroupLayersState = atom(
+  (get) => get(allowedGroupLayersImpl),
+  (get, set, newAllowedGroups: AllowedGroupLayers | typeof RESET) => {
+    const oldAllowedGroupLayers = get(allowedGroupLayersImpl);
+    if (newAllowedGroups === RESET) {
+      forEach(oldAllowedGroupLayers, (_layers, group) => {
+        set(hoverState(group), null);
+        set(selectionState(group), RESET);
+      });
+      set(allowedGroupLayersImpl, {});
+      return;
+    }
+
+    const nextAllowedGroups = newAllowedGroups as AllowedGroupLayers;
+    for (const group of Object.keys(oldAllowedGroupLayers)) {
+      const newAllowedLayers = nextAllowedGroups[group];
+
+      if (newAllowedLayers == null || newAllowedLayers.length === 0) {
+        set(hoverState(group), null);
+        set(selectionState(group), RESET);
+      } else {
+        const oldHoverTargets = get(hoverState(group));
+        const newHoverTargets = filterTargets(oldHoverTargets, newAllowedLayers);
+        set(hoverState(group), newHoverTargets);
+
+        const oldSelectionTargets = get(selectionState(group));
+        const newSelectionTargets = filterTargets(oldSelectionTargets, newAllowedLayers);
+        set(selectionState(group), (newSelectionTargets as InteractionLayer) ?? RESET);
+      }
+    }
+
+    set(allowedGroupLayersImpl, newAllowedGroups);
+  },
+);

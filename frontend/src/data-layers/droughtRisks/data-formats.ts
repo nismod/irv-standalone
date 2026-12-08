@@ -1,5 +1,5 @@
-import { FormatConfig } from 'lib/data-map/view-layers';
-import { numFormat, toDictionary } from 'lib/helpers';
+import { FormatConfig } from '@nismod/irv-lib/data-map/view-layers';
+import { numFormat, toDictionary } from '@nismod/irv-lib/helpers';
 import { DroughtRiskVariableType, DROUGHT_RISK_VARIABLE_LABELS } from './metadata';
 
 const riskLabelLookup = toDictionary(

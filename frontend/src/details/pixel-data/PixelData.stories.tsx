@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { useHydrateAtoms } from 'jotai/utils';
 
 import mockPixelData from 'mocks/details/pixel-data/mockPixelData.json';
-import { pixelSelectionState } from 'lib/state/pixel-driller';
+import { pixelSelectionState } from '@nismod/irv-lib/state/pixel-driller';
 import { PixelData } from './PixelData';
 
 function FixedWidthDecorator(Story) {

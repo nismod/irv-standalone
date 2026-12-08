@@ -1,5 +1,9 @@
-import { DataParamGroupConfig, Param, resolveParamDependencies } from 'lib/controls/data-params';
-import { ModelParameters, valueKey } from 'lib/model-scenarios/scenarios';
+import {
+  DataParamGroupConfig,
+  Param,
+  resolveParamDependencies,
+} from '@nismod/irv-lib/controls/data-params';
+import { ModelParameters, valueKey } from '@nismod/irv-lib/model-scenarios/scenarios';
 
 export type RasterParamGroupConfig<PGT extends object = object> = DataParamGroupConfig<PGT> & {
   paramCombinations?: Record<string, Param>[];

@@ -1,6 +1,6 @@
 import { atom } from 'jotai';
 
-import { damageSourceState } from 'lib/state/damage-map';
+import { damageSourceState } from '@nismod/irv-lib/state/damage-map';
 import { showDamagesState } from 'app/state/damage-mapping/damage-map';
 
 import { hazardsMapOrderState, hazardsMetadataState } from './metadata';

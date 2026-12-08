@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test';
 import { useEffect } from 'react';
 import { useAtom } from 'jotai';
 
-import { selectionState } from 'lib/state/interactions/interaction-state';
+import { selectionState } from '@nismod/irv-lib/state/interactions/interaction-state';
 import mockTerrestrialFeature from 'mocks/details/solutions/mockTerrestrialFeature.json';
 import mockMarineFeature from 'mocks/details/solutions/mockMarineFeature.json';
 import { SolutionsSidebar } from './SolutionsSidebar';

@@ -1,11 +1,11 @@
 import { useAtomValue } from 'jotai';
-import { mapViewConfig } from 'lib/state/map-view/map-view-config';
+import { mapViewConfig } from '@nismod/irv-lib/state/map-view/map-view-config';
 import Download from '@mui/icons-material/Download';
 import { FormControl, InputLabel, IconButton, MenuItem, Select, Typography } from '@mui/material';
 import { Box } from '@mui/system';
-import { DamagesExpected, DamagesRp } from 'lib/api-client';
-import { downloadFile, getCurrencySymbol, titleCase, unique } from 'lib/helpers';
-import { useSelect } from 'lib/hooks/use-select';
+import { DamagesExpected, DamagesRp } from '@nismod/irv-lib/api-client';
+import { downloadFile, getCurrencySymbol, titleCase, unique } from '@nismod/irv-lib/helpers';
+import { useSelect } from '@nismod/irv-lib/hooks/use-select';
 import { useMemo } from 'react';
 import { DamageTable } from './DamageTable';
 import { RPDamageTable } from './RPDamageTable';

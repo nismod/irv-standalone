@@ -8,9 +8,9 @@ import { BrowserRouter as Router } from 'react-router-dom';
 import { Provider, atom } from 'jotai';
 
 import { theme } from '../src/app/theme';
-import { useSyncRecoilState } from '../src/lib/recoil/sync-state';
+import { useSyncRecoilState } from '@nismod/irv-lib/recoil/sync-state';
 import { viewStateEffect } from '../src/app/state/view';
-import { useStateEffect } from '../src/lib/recoil/state-effects/use-state-effect';
+import { useStateEffect } from '@nismod/irv-lib/recoil/state-effects/use-state-effect';
 import { viewSectionsState } from '../src/app/config/views';
 import { sectionsConfigState } from '../src/app/config/sections';
 
