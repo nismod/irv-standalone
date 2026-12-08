@@ -1,4 +1,8 @@
-import type { PixelDomain, PixelRecord, PixelRecordKeys } from 'lib/state/pixel-driller';
+import type {
+  PixelDomain,
+  PixelRecord,
+  PixelRecordKeys,
+} from '@nismod/irv-lib/state/pixel-driller';
 
 export interface PixelResponse {
   point: {

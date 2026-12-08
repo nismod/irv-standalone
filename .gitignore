@@ -32,6 +32,7 @@ venv
 
 # build
 build/
+frontend/packages/irv-lib/dist/
 
 # terraform: never commit state (may contain secrets) or local overrides;
 # the dependency lock file (.terraform.lock.hcl) *should* be committed

@@ -1,6 +1,6 @@
-import { CheckboxTree } from 'lib/controls/checkbox-tree/CheckboxTree';
+import { CheckboxTree } from '@nismod/irv-lib/controls/checkbox-tree/CheckboxTree';
 import { useAtom } from 'jotai';
-import { LayerLabel } from 'lib/sidebar/ui/LayerLabel';
+import { LayerLabel } from '@nismod/irv-lib/sidebar/ui/LayerLabel';
 
 import { TERRESTRIAL_LANDUSE_COLORS } from '../colors';
 import { LANDUSE_HIERARCHY } from './landuse-hierarchy';

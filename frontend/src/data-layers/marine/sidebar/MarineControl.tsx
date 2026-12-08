@@ -1,6 +1,6 @@
-import { ParamChecklist } from 'lib/controls/params/ParamChecklist';
+import { ParamChecklist } from '@nismod/irv-lib/controls/params/ParamChecklist';
 import { useAtom } from 'jotai';
-import { InputSection } from 'lib/sidebar/ui/InputSection';
+import { InputSection } from '@nismod/irv-lib/sidebar/ui/InputSection';
 
 import { MarineLocationFilterType, MARINE_LOCATION_FILTERS } from '../domains';
 import { marineFiltersState } from '../state/marine-filters';

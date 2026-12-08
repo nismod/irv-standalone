@@ -3,8 +3,8 @@ import { Typography, Link as MuiLink } from '@mui/material';
 import { useAtomValue } from 'jotai';
 import Markdown, { type Components } from 'react-markdown';
 
-import ScrollToTop from 'lib/hooks/scroll-to-top';
-import { ExtLink } from 'lib/nav';
+import ScrollToTop from '@nismod/irv-lib/hooks/scroll-to-top';
+import { ExtLink } from '@nismod/irv-lib/nav';
 import { pageContentState } from './guidePageContent';
 
 function slugify(value: string): string {

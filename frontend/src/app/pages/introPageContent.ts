@@ -7,7 +7,7 @@ import {
   contentMetadataRetrieve,
   type Logo as ApiLogo,
   type MarkdownBlock,
-} from 'lib/api-client';
+} from '@nismod/irv-lib/api-client';
 
 async function fetchPageContent(): Promise<IntroPageContent> {
   const [

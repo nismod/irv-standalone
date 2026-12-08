@@ -1,10 +1,10 @@
 import { atom } from 'jotai';
 import bboxPolygon from '@turf/bbox-polygon';
 
-import { ViewLayer, viewOnlyLayer } from 'lib/data-map/view-layers';
+import { ViewLayer, viewOnlyLayer } from '@nismod/irv-lib/data-map/view-layers';
 import { hoveredAdaptationFeatureState } from 'details/adaptations/FeatureAdaptationsTable';
-import { extendBbox } from 'lib/bounding-box';
-import { boundingBoxLayer } from 'lib/deck/layers/bounding-box-layer';
+import { extendBbox } from '@nismod/irv-lib/bounding-box';
+import { boundingBoxLayer } from '@nismod/irv-lib/deck/layers/bounding-box-layer';
 
 export const featureBoundingBoxLayerState = atom<ViewLayer>((get) => {
   const hoveredAdaptationFeature = get(hoveredAdaptationFeatureState);

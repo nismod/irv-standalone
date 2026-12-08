@@ -2,7 +2,7 @@ import {
   DataParamGroupConfig,
   inferDependenciesFromData,
   inferDomainsFromData,
-} from 'lib/controls/data-params';
+} from '@nismod/irv-lib/controls/data-params';
 import { assetLayerDefinitions } from 'data-layers/networks/layer-registry';
 
 // Asset filters remain project configuration. Model scenarios and adaptation

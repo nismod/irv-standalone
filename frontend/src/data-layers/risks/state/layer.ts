@@ -1,9 +1,9 @@
 import { atom } from 'jotai';
 
-import { ViewLayer } from 'lib/data-map/view-layers';
-import { dataParamState } from 'lib/state/data-params';
+import { ViewLayer } from '@nismod/irv-lib/data-map/view-layers';
+import { dataParamState } from '@nismod/irv-lib/state/data-params';
 
-import { sectionVisibilityState, sectionStyleValueState } from 'lib/state/sections';
+import { sectionVisibilityState, sectionStyleValueState } from '@nismod/irv-lib/state/sections';
 
 import { type RiskParams } from 'app/config/sidebar/RISK_DOMAINS';
 import { riskViewLayer } from '../risk-view-layer';

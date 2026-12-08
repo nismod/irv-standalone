@@ -1,11 +1,11 @@
 import { atom } from 'jotai';
 
-import { ViewLayer, FieldSpec, ColorSpec } from 'lib/data-map/view-layers';
-import { sectionStyleValueState, sectionVisibilityState } from 'lib/state/sections';
-import { colorMap } from 'lib/color-map';
-import { featureProperty } from 'lib/deck/props/data-source';
-import { Accessor } from 'lib/deck/props/getters';
-import { truthyKeys } from 'lib/helpers';
+import { ViewLayer, FieldSpec, ColorSpec } from '@nismod/irv-lib/data-map/view-layers';
+import { sectionStyleValueState, sectionVisibilityState } from '@nismod/irv-lib/state/sections';
+import { colorMap } from '@nismod/irv-lib/color-map';
+import { featureProperty } from '@nismod/irv-lib/deck/props/data-source';
+import { Accessor } from '@nismod/irv-lib/deck/props/getters';
+import { truthyKeys } from '@nismod/irv-lib/helpers';
 
 import { LandUseOption, TerrestrialLocationFilterType } from '../domains';
 import { TERRESTRIAL_LANDUSE_COLORS } from '../colors';

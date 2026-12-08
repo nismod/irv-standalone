@@ -1,6 +1,6 @@
 import { csvFormat } from 'd3-dsv';
 
-import type { PixelRecord, PixelRecordKeys } from 'lib/state/pixel-driller';
+import type { PixelRecord, PixelRecordKeys } from '@nismod/irv-lib/state/pixel-driller';
 
 import type { DownloadFile } from './types';
 import { ExportConfig } from './download-context';

@@ -3,13 +3,13 @@ import { useAtomValue } from 'jotai';
 import { Collapse } from '@mui/material';
 import { TransitionGroup } from 'react-transition-group';
 
-import { StateEffectRoot } from 'lib/recoil/state-effects/StateEffectRoot';
-import { sectionStyleValueState } from 'lib/state/sections';
+import { StateEffectRoot } from '@nismod/irv-lib/recoil/state-effects/StateEffectRoot';
+import { sectionStyleValueState } from '@nismod/irv-lib/state/sections';
 
-import { SidebarPanel } from 'lib/sidebar/SidebarPanel';
-import { StyleSelection } from 'lib/sidebar/StyleSelection';
-import { SidebarPanelSection } from 'lib/sidebar/ui/SidebarPanelSection';
-import { ErrorBoundary } from 'lib/react/ErrorBoundary';
+import { SidebarPanel } from '@nismod/irv-lib/sidebar/SidebarPanel';
+import { StyleSelection } from '@nismod/irv-lib/sidebar/StyleSelection';
+import { SidebarPanelSection } from '@nismod/irv-lib/sidebar/ui/SidebarPanelSection';
+import { ErrorBoundary } from '@nismod/irv-lib/react/ErrorBoundary';
 import { networksStyleStateEffect } from 'app/state/sections';
 
 import { DamageSourceControl } from './DamageSourceControl';

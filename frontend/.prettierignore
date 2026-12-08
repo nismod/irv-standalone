@@ -1,2 +1,2 @@
 # ignore auto-generated code
-src/lib/api-client
+packages/irv-lib/src/api-client

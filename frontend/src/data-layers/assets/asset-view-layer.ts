@@ -1,10 +1,14 @@
 import { createElement } from 'react';
 import { useAtomValue } from 'jotai';
 
-import { StyleParams, ViewLayer, ViewLayerDataAccessFunction } from 'lib/data-map/view-layers';
-import { VectorTarget } from 'lib/data-map/types';
-import { assetViewLayer as baseAssetViewLayer } from 'lib/data-map/layers/assets/asset-view-layer';
-import { VectorLegend } from 'lib/map/legend/VectorLegend';
+import {
+  StyleParams,
+  ViewLayer,
+  ViewLayerDataAccessFunction,
+} from '@nismod/irv-lib/data-map/view-layers';
+import { VectorTarget } from '@nismod/irv-lib/data-map/types';
+import { assetViewLayer as baseAssetViewLayer } from '@nismod/irv-lib/data-map/layers/assets/asset-view-layer';
+import { VectorLegend } from '@nismod/irv-lib/map/legend/VectorLegend';
 import { hazardsMetadataState } from 'data-layers/hazards/state/metadata';
 
 import { getAssetDataFormats, getAssetLegendDataFormats } from './data-formats';

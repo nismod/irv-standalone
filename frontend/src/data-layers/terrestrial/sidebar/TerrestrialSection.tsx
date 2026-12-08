@@ -1,8 +1,8 @@
-import { ErrorBoundary } from 'lib/react/ErrorBoundary';
+import { ErrorBoundary } from '@nismod/irv-lib/react/ErrorBoundary';
 import { FC } from 'react';
-import { SidebarPanel } from 'lib/sidebar/SidebarPanel';
-import { StyleSelection } from 'lib/sidebar/StyleSelection';
-import { SidebarPanelSection } from 'lib/sidebar/ui/SidebarPanelSection';
+import { SidebarPanel } from '@nismod/irv-lib/sidebar/SidebarPanel';
+import { StyleSelection } from '@nismod/irv-lib/sidebar/StyleSelection';
+import { SidebarPanelSection } from '@nismod/irv-lib/sidebar/ui/SidebarPanelSection';
 
 import { TerrestrialControl } from './TerrestrialControl';
 

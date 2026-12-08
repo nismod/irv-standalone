@@ -1,7 +1,7 @@
-import { ErrorBoundary } from 'lib/react/ErrorBoundary';
-import { StyleSelection } from 'lib/sidebar/StyleSelection';
-import { SidebarPanelSection } from 'lib/sidebar/ui/SidebarPanelSection';
-import { SidebarPanel } from 'lib/sidebar/SidebarPanel';
+import { ErrorBoundary } from '@nismod/irv-lib/react/ErrorBoundary';
+import { StyleSelection } from '@nismod/irv-lib/sidebar/StyleSelection';
+import { SidebarPanelSection } from '@nismod/irv-lib/sidebar/ui/SidebarPanelSection';
+import { SidebarPanel } from '@nismod/irv-lib/sidebar/SidebarPanel';
 
 import { BuildingsControl } from './BuildingsControl';
 

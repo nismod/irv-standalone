@@ -1,9 +1,9 @@
 import { createElement } from 'react';
 import { type RiskParams } from 'app/config/sidebar/RISK_DOMAINS';
 
-import { rasterTileLayer } from 'lib/deck/layers/raster-tile-layer';
-import { ViewLayer } from 'lib/data-map/view-layers';
-import { RasterTarget } from 'lib/data-map/types';
+import { rasterTileLayer } from '@nismod/irv-lib/deck/layers/raster-tile-layer';
+import { ViewLayer } from '@nismod/irv-lib/data-map/view-layers';
+import { RasterTarget } from '@nismod/irv-lib/data-map/types';
 
 import { RiskLegend } from './RiskLegend';
 import { RiskHoverDescription } from './RiskHoverDescription';

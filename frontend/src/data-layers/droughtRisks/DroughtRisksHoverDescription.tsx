@@ -1,9 +1,9 @@
 import { Typography } from '@mui/material';
-import { DataItem } from 'lib/map/tooltip/detail-components';
-import { VectorHoverDescription } from 'lib/data-map/types';
+import { DataItem } from '@nismod/irv-lib/map/tooltip/detail-components';
+import { VectorHoverDescription } from '@nismod/irv-lib/data-map/types';
 import { FC, useMemo } from 'react';
 import { useAtomValue } from 'jotai';
-import { DataDescription } from 'lib/map/tooltip/DataDescription';
+import { DataDescription } from '@nismod/irv-lib/map/tooltip/DataDescription';
 
 import { droughtRisksColorSpecState, droughtRisksFieldSpecState } from './state/layer';
 

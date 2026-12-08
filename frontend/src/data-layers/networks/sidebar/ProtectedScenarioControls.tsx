@@ -1,7 +1,7 @@
 import { useAtomValue, useSetAtom } from 'jotai';
-import { ModelParameterControls } from 'lib/model-scenarios/ModelParameterControls';
-import { modelParametersState } from 'lib/model-scenarios/state';
-import { protectedFeatureScenarioState } from 'lib/state/protected-features';
+import { ModelParameterControls } from '@nismod/irv-lib/model-scenarios/ModelParameterControls';
+import { modelParametersState } from '@nismod/irv-lib/model-scenarios/state';
+import { protectedFeatureScenarioState } from '@nismod/irv-lib/state/protected-features';
 
 export function ProtectedScenarioControls() {
   const { catalog, parameters } = useAtomValue(protectedFeatureScenarioState);

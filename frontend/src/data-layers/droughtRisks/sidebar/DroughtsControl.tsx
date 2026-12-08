@@ -1,8 +1,8 @@
 import { Checkbox, Divider, FormControlLabel } from '@mui/material';
-import { ParamDropdown } from 'lib/controls/ParamDropdown';
+import { ParamDropdown } from '@nismod/irv-lib/controls/ParamDropdown';
 import { FC } from 'react';
 import { useAtom } from 'jotai';
-import { InputSection } from 'lib/sidebar/ui/InputSection';
+import { InputSection } from '@nismod/irv-lib/sidebar/ui/InputSection';
 
 import {
   DroughtOptionsVariableType,

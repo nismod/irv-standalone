@@ -1,9 +1,9 @@
 import { atom } from 'jotai';
 
-import { ViewLayer, FieldSpec } from 'lib/data-map/view-layers';
-import { sectionStyleValueState, sectionVisibilityState } from 'lib/state/sections';
-import { featureProperty } from 'lib/deck/props/data-source';
-import { Accessor } from 'lib/deck/props/getters';
+import { ViewLayer, FieldSpec } from '@nismod/irv-lib/data-map/view-layers';
+import { sectionStyleValueState, sectionVisibilityState } from '@nismod/irv-lib/state/sections';
+import { featureProperty } from '@nismod/irv-lib/deck/props/data-source';
+import { Accessor } from '@nismod/irv-lib/deck/props/getters';
 
 import { MARINE_HABITAT_COLORS } from '../colors';
 import { marineViewLayer } from '../marine-view-layer';

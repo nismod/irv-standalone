@@ -1,21 +1,21 @@
 import { atom } from 'jotai';
-import { FieldSpec } from 'lib/data-map/view-layers';
-import { mapViewConfig } from 'lib/state/map-view/map-view-config';
+import { FieldSpec } from '@nismod/irv-lib/data-map/view-layers';
+import { mapViewConfig } from '@nismod/irv-lib/state/map-view/map-view-config';
 import {
   damageSourceState,
   damageTypeState,
   damageProtectionStandardState,
-} from 'lib/state/damage-map';
+} from '@nismod/irv-lib/state/damage-map';
 import {
   modelParametersState,
   scenarioCatalogState,
   scenarioQueryKey,
-} from 'lib/model-scenarios/state';
+} from '@nismod/irv-lib/model-scenarios/state';
 import {
   scenarioDimensions,
   scenariosForHazards,
   selectResult,
-} from 'lib/model-scenarios/scenarios';
+} from '@nismod/irv-lib/model-scenarios/scenarios';
 import { selectedNetworkLayerIdsState } from './data-selection';
 import { hazardsMetadataState } from 'data-layers/hazards/state/metadata';
 

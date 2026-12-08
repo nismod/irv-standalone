@@ -1,7 +1,7 @@
-import { ErrorBoundary } from 'lib/react/ErrorBoundary';
+import { ErrorBoundary } from '@nismod/irv-lib/react/ErrorBoundary';
 import { FC } from 'react';
-import { SidebarPanel } from 'lib/sidebar/SidebarPanel';
-import { SidebarPanelSection } from 'lib/sidebar/ui/SidebarPanelSection';
+import { SidebarPanel } from '@nismod/irv-lib/sidebar/SidebarPanel';
+import { SidebarPanelSection } from '@nismod/irv-lib/sidebar/ui/SidebarPanelSection';
 
 import { MarineControl } from './MarineControl';
 

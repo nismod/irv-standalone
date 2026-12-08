@@ -3,13 +3,13 @@ import forEach from 'lodash/forEach';
 import keys from 'lodash/keys';
 import { atom } from 'jotai';
 
-import { StateEffect } from 'lib/recoil/state-effects/types';
+import { StateEffect } from '@nismod/irv-lib/recoil/state-effects/types';
 import {
   sectionStyleOptionsState,
   sectionStyleValueState,
   sectionVisibilityState,
   sidebarSectionExpandedState,
-} from 'lib/state/sections';
+} from '@nismod/irv-lib/state/sections';
 
 import { SectionsConfig, sectionsConfigState } from 'app/config/sections';
 import { ViewSectionConfig, ViewSectionsConfig, viewSectionsState } from 'app/config/views';

@@ -1,8 +1,8 @@
 import { List, Typography } from '@mui/material';
 import { REGIONS_METADATA } from 'data-layers/regions/metadata';
-import { DataItem } from 'lib/map/tooltip/detail-components';
-import { InteractionTarget, VectorTarget } from 'lib/data-map/types';
-import { numFormat } from 'lib/helpers';
+import { DataItem } from '@nismod/irv-lib/map/tooltip/detail-components';
+import { InteractionTarget, VectorTarget } from '@nismod/irv-lib/data-map/types';
+import { numFormat } from '@nismod/irv-lib/helpers';
 import { FC } from 'react';
 
 export const RegionDetailsContent: FC<{ selectedRegion: InteractionTarget<VectorTarget> }> = ({

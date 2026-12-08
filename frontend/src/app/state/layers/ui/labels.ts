@@ -1,7 +1,7 @@
 import { atom } from 'jotai';
 
-import { ViewLayer, viewOnlyLayer } from 'lib/data-map/view-layers';
-import { sectionVisibilityState } from 'lib/state/sections';
+import { ViewLayer, viewOnlyLayer } from '@nismod/irv-lib/data-map/view-layers';
+import { sectionVisibilityState } from '@nismod/irv-lib/state/sections';
 
 import { regionLabelsDeckLayer } from 'data-layers/regions/region-labels-deck-layer';
 import { regionLevelState } from 'data-layers/regions/state/data-selection';

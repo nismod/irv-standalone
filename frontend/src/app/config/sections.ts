@@ -1,7 +1,7 @@
 import { Atom, Getter, atom } from 'jotai';
 import { unwrap } from 'jotai/utils';
 
-import { StyleSelectionOption } from 'lib/state/sections';
+import { StyleSelectionOption } from '@nismod/irv-lib/state/sections';
 
 export type SectionConfig = { styles?: Record<string, StyleSelectionOption> };
 export type SectionsConfig = Record<string, SectionConfig>;

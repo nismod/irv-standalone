@@ -1,8 +1,8 @@
 import { FC } from 'react';
 import { useAtomValue } from 'jotai';
 
-import { RasterHoverDescription } from 'lib/data-map/types';
-import { RasterHoverDescription as RasterTooltip } from 'lib/map/tooltip/content/RasterHoverDescription';
+import { RasterHoverDescription } from '@nismod/irv-lib/data-map/types';
+import { RasterHoverDescription as RasterTooltip } from '@nismod/irv-lib/map/tooltip/content/RasterHoverDescription';
 
 import { getHazardColorSpec, hazardsMetadataState } from './state/metadata';
 

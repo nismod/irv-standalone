@@ -1,8 +1,8 @@
 import { FC } from 'react';
 import { useAtomValue } from 'jotai';
 
-import { RasterLegend } from 'lib/map/legend/RasterLegend';
-import { ViewLayer } from 'lib/data-map/view-layers';
+import { RasterLegend } from '@nismod/irv-lib/map/legend/RasterLegend';
+import { ViewLayer } from '@nismod/irv-lib/data-map/view-layers';
 
 import * as RISKS_COLOR_MAPS from './color-maps';
 import { risksMetadataState } from './state/metadata';

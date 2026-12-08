@@ -5,11 +5,11 @@ import {
   rasterTileSource,
   rasterTileSourceDomains,
   type RasterLayer,
-} from 'lib/api-client';
+} from '@nismod/irv-lib/api-client';
 import { fetchHazardsMetadata, hazardSourceMetadataState } from './metadata';
 import { hazardDomainState } from './domains';
 
-vi.mock('lib/api-client', () => ({
+vi.mock('@nismod/irv-lib/api-client', () => ({
   mapRasterLayersList: vi.fn(),
   rasterTileSource: vi.fn(),
   rasterTileSourceDomains: vi.fn(),

@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react';
 
-import type { PixelRecord } from 'lib/state/pixel-driller';
+import type { PixelRecord } from '@nismod/irv-lib/state/pixel-driller';
 
 import type { DownloadFile } from './types';
 import type { RdlsDataset, RdlsLocation } from './metadata-types';

@@ -1,4 +1,4 @@
-import { TreeNode } from 'lib/controls/checkbox-tree/tree-node';
+import { TreeNode } from '@nismod/irv-lib/controls/checkbox-tree/tree-node';
 
 interface LanduseTypeData {
   id: string;

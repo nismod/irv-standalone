@@ -1,4 +1,4 @@
-import { atomWithStoredBool, atomWithStoredStr } from 'lib/state/map-view/map-url';
+import { atomWithStoredBool, atomWithStoredStr } from '@nismod/irv-lib/state/map-view/map-url';
 
 import { DroughtOptionsVariableType } from '../metadata';
 

@@ -5,9 +5,9 @@ import { SvgIconProps } from '@mui/material';
 import { ComponentType } from 'react';
 import { useAtomValue } from 'jotai';
 
-import { MapLegend } from 'lib/map/legend/MapLegend';
+import { MapLegend } from '@nismod/irv-lib/map/legend/MapLegend';
 
-import { damageSourceState } from 'lib/state/damage-map';
+import { damageSourceState } from '@nismod/irv-lib/state/damage-map';
 import { LayersSidebar } from 'app/sidebar/SidebarContent';
 import { DetailsSidebar } from 'details/DetailsSidebar';
 

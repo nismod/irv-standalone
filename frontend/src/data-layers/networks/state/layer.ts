@@ -4,22 +4,26 @@ import uniq from 'lodash/uniq';
 import fromPairs from 'lodash/fromPairs';
 import mapValues from 'lodash/mapValues';
 
-import { recalculateCheckboxStates } from 'lib/controls/checkbox-tree/CheckboxTree';
-import { ViewLayer, StyleParams, ColorSpec, FieldSpec } from 'lib/data-map/view-layers';
-import { StateEffect } from 'lib/recoil/state-effects/types';
-import { mapViewConfig } from 'lib/state/map-view/map-view-config';
-import { dataParamState } from 'lib/state/data-params';
-import { sectionVisibilityState } from 'lib/state/sections';
-import { protectedFeatureScenarioState } from 'lib/state/protected-features';
+import { recalculateCheckboxStates } from '@nismod/irv-lib/controls/checkbox-tree/CheckboxTree';
+import { ViewLayer, StyleParams, ColorSpec, FieldSpec } from '@nismod/irv-lib/data-map/view-layers';
+import { StateEffect } from '@nismod/irv-lib/recoil/state-effects/types';
+import { mapViewConfig } from '@nismod/irv-lib/state/map-view/map-view-config';
+import { dataParamState } from '@nismod/irv-lib/state/data-params';
+import { sectionVisibilityState } from '@nismod/irv-lib/state/sections';
+import { protectedFeatureScenarioState } from '@nismod/irv-lib/state/protected-features';
 
-import { LayerSpec } from 'lib/asset-list/use-sorted-features';
+import { LayerSpec } from '@nismod/irv-lib/asset-list/use-sorted-features';
 import { damageMapStyleParamsState } from 'app/state/damage-mapping/damage-style-params';
 import {
   modelParametersState,
   scenarioCatalogState,
   scenarioQueryKey,
-} from 'lib/model-scenarios/state';
-import { parameterKey, scenarioDimensions, selectResult } from 'lib/model-scenarios/scenarios';
+} from '@nismod/irv-lib/model-scenarios/state';
+import {
+  parameterKey,
+  scenarioDimensions,
+  selectResult,
+} from '@nismod/irv-lib/model-scenarios/scenarios';
 
 import * as networkColorMaps from '../color-maps';
 import {

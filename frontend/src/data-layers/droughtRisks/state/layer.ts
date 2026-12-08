@@ -1,7 +1,7 @@
 import { atom } from 'jotai';
 
-import { ColorSpec, FieldSpec, ViewLayer } from 'lib/data-map/view-layers';
-import { sectionVisibilityState } from 'lib/state/sections';
+import { ColorSpec, FieldSpec, ViewLayer } from '@nismod/irv-lib/data-map/view-layers';
+import { sectionVisibilityState } from '@nismod/irv-lib/state/sections';
 
 import * as droughtRiskColorSpecLookup from '../color-maps';
 import { droughtRiskViewLayer } from '../drought-risk-view-layer';

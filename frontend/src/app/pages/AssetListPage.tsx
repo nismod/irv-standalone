@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { Box, Stack, TableCell, Typography } from '@mui/material';
 import { useAtom, useAtomValue } from 'jotai';
 
-import { mapViewConfig } from 'lib/state/map-view/map-view-config';
-import { FieldSpec } from 'lib/data-map/view-layers';
+import { mapViewConfig } from '@nismod/irv-lib/state/map-view/map-view-config';
+import { FieldSpec } from '@nismod/irv-lib/data-map/view-layers';
 
-import { FieldSpecControl } from 'lib/asset-list/FieldSpecControl';
-import { SortedAssetTable } from 'lib/asset-list/SortedAssetTable';
-import { LayerSpec, ListFeature } from 'lib/asset-list/use-sorted-features';
-import { ExpandableRow } from 'lib/asset-list/ExpandableRow';
+import { FieldSpecControl } from '@nismod/irv-lib/asset-list/FieldSpecControl';
+import { SortedAssetTable } from '@nismod/irv-lib/asset-list/SortedAssetTable';
+import { LayerSpec, ListFeature } from '@nismod/irv-lib/asset-list/use-sorted-features';
+import { ExpandableRow } from '@nismod/irv-lib/asset-list/ExpandableRow';
 import { FeatureSidebarContent } from 'details/features/FeatureSidebarContent';
 import { getAssetDataFormats } from 'data-layers/assets/data-formats';
 import { hazardsMetadataState } from 'data-layers/hazards/state/metadata';
@@ -16,14 +16,14 @@ import {
   modelParametersState,
   scenarioCatalogState,
   scenarioQueryKey,
-} from 'lib/model-scenarios/state';
+} from '@nismod/irv-lib/model-scenarios/state';
 import {
   ModelScenario,
   ModelType,
   scenarioDimensions,
   scenariosForHazard,
   selectResult,
-} from 'lib/model-scenarios/scenarios';
+} from '@nismod/irv-lib/model-scenarios/scenarios';
 
 export const AssetListPage = () => {
   const hazardsMetadata = useAtomValue(hazardsMetadataState);

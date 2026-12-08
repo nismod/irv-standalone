@@ -2,10 +2,10 @@ import { FC } from 'react';
 import { useAtom } from 'jotai';
 import { FormLabel } from '@mui/material';
 
-import { ParamDropdown } from 'lib/controls/ParamDropdown';
+import { ParamDropdown } from '@nismod/irv-lib/controls/ParamDropdown';
 
-import { InputSection } from 'lib/sidebar/ui/InputSection';
-import { LayerStylePanel } from 'lib/sidebar/ui/LayerStylePanel';
+import { InputSection } from '@nismod/irv-lib/sidebar/ui/InputSection';
+import { LayerStylePanel } from '@nismod/irv-lib/sidebar/ui/LayerStylePanel';
 import { ProtectedScenarioControls } from './ProtectedScenarioControls';
 
 import { adaptationFieldState } from '../state/layer';

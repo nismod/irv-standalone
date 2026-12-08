@@ -4,13 +4,13 @@ import { http, HttpResponse } from 'msw';
 import { useEffect } from 'react';
 import { useAtom } from 'jotai';
 
-import { selectionState } from 'lib/state/interactions/interaction-state';
+import { selectionState } from '@nismod/irv-lib/state/interactions/interaction-state';
 import mockFeature from 'mocks/details/features/mockFeature.json';
 import mockFeatureDetails from 'mocks/details/features/mockFeatureDetails.json';
 import rasterSourceDomains from 'mocks/raster_source_domains.json';
 import { FeatureSidebar } from './FeatureSidebar';
 import { Layer } from 'deck.gl';
-import { type RasterTileSource } from 'lib/api-client';
+import { type RasterTileSource } from '@nismod/irv-lib/api-client';
 
 const rasterSourceResponse: RasterTileSource = {
   id: 1,

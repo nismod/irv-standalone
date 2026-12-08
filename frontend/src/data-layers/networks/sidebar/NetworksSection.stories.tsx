@@ -10,13 +10,13 @@ import {
   type PaginatedDatasetList,
   type PaginatedRasterLayerList,
   type RasterTileSource,
-} from 'lib/api-client';
+} from '@nismod/irv-lib/api-client';
 import {
   sectionStyleOptionsState,
   sectionStyleValueState,
   sectionVisibilityState,
-} from 'lib/state/sections';
-import { STORAGE_PREFIX } from 'lib/state/map-view/map-url';
+} from '@nismod/irv-lib/state/sections';
+import { STORAGE_PREFIX } from '@nismod/irv-lib/state/map-view/map-url';
 import { networkTreeExpandedState } from '../state/data-selection';
 
 const hazardsResponse: PaginatedRasterLayerList = {

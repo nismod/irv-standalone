@@ -2,7 +2,7 @@ import { type Atom } from 'jotai';
 import { atomFamily } from 'jotai-family';
 import fromPairs from 'lodash/fromPairs';
 
-import { atomWithStoredBool } from 'lib/state/map-view/map-url';
+import { atomWithStoredBool } from '@nismod/irv-lib/state/map-view/map-url';
 
 export interface HazardParams {
   [key: string]: string | number | undefined;

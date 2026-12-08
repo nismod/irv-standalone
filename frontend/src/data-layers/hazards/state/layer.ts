@@ -1,9 +1,9 @@
 import { atom, type Getter } from 'jotai';
 
-import { ViewLayer } from 'lib/data-map/view-layers';
-import { truthyKeys } from 'lib/helpers';
-import { dataParamConfigState, dataParamState } from 'lib/state/data-params';
-import { sectionVisibilityState } from 'lib/state/sections';
+import { ViewLayer } from '@nismod/irv-lib/data-map/view-layers';
+import { truthyKeys } from '@nismod/irv-lib/helpers';
+import { dataParamConfigState, dataParamState } from '@nismod/irv-lib/state/data-params';
+import { sectionVisibilityState } from '@nismod/irv-lib/state/sections';
 
 import { hazardVisibilityState } from './hazard-visibility';
 import { hazardsMetadataState, hazardSourceMetadataState } from './metadata';

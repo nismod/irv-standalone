@@ -4,11 +4,15 @@ import {
   buildTreeConfig,
   recalculateCheckboxStates,
   CheckboxTreeState,
-} from 'lib/controls/checkbox-tree/CheckboxTree';
+} from '@nismod/irv-lib/controls/checkbox-tree/CheckboxTree';
 import mapValues from 'lodash/mapValues';
 import pickBy from 'lodash/pickBy';
 import { atom } from 'jotai';
-import { STORAGE_PREFIX, atomWithQueryParams, setUrlParam } from 'lib/state/map-view/map-url';
+import {
+  STORAGE_PREFIX,
+  atomWithQueryParams,
+  setUrlParam,
+} from '@nismod/irv-lib/state/map-view/map-url';
 
 export const landuseTreeExpandedState = atom<string[]>([]);
 

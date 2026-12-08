@@ -6,12 +6,16 @@ import {
   buildTreeConfig,
   recalculateCheckboxStates,
   CheckboxTreeState,
-} from 'lib/controls/checkbox-tree/CheckboxTree';
-import { sectionStyleValueState } from 'lib/state/sections';
-import { STORAGE_PREFIX, atomWithQueryParams, setUrlParam } from 'lib/state/map-view/map-url';
+} from '@nismod/irv-lib/controls/checkbox-tree/CheckboxTree';
+import { sectionStyleValueState } from '@nismod/irv-lib/state/sections';
+import {
+  STORAGE_PREFIX,
+  atomWithQueryParams,
+  setUrlParam,
+} from '@nismod/irv-lib/state/map-view/map-url';
 
-import { type InfrastructureTree, mapInfrastructureTreeList } from 'lib/api-client';
-import { dfs } from 'lib/controls/checkbox-tree/tree-node';
+import { type InfrastructureTree, mapInfrastructureTreeList } from '@nismod/irv-lib/api-client';
+import { dfs } from '@nismod/irv-lib/controls/checkbox-tree/tree-node';
 import { buildHierarchyFromNodes, orderHierarchyLayers } from './infrastructure-hierarchy';
 import { networkFeatureLayersMetadataState } from './metadata';
 

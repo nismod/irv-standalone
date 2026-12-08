@@ -1,0 +1,22 @@
+import React, { FC } from 'react';
+import { useAtomValue } from 'jotai';
+
+import { hoverPositionState } from '../state/interactions/interaction-state';
+
+export const DataMapTooltip: FC<{ children: React.ReactNode }> = ({ children }) => {
+  const tooltipXY = useAtomValue(hoverPositionState);
+
+  return tooltipXY && React.Children.count(children) ? (
+    <div
+      style={{
+        position: 'absolute',
+        zIndex: 1000,
+        pointerEvents: 'none',
+        left: tooltipXY[0] + 10,
+        top: tooltipXY[1],
+      }}
+    >
+      {children}
+    </div>
+  ) : null;
+};

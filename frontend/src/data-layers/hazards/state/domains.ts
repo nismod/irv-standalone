@@ -3,9 +3,12 @@ import { atom } from 'jotai';
 import { atomFamily } from 'jotai-family';
 import { unwrap } from 'jotai/utils';
 
-import { rasterTileSourceDomains } from 'lib/api-client';
-import { inferDependenciesFromData, inferDomainsFromData } from 'lib/controls/data-params';
-import { type DataParamGroupConfig, type ParamDomain } from 'lib/controls/data-params';
+import { rasterTileSourceDomains } from '@nismod/irv-lib/api-client';
+import {
+  inferDependenciesFromData,
+  inferDomainsFromData,
+} from '@nismod/irv-lib/controls/data-params';
+import { type DataParamGroupConfig, type ParamDomain } from '@nismod/irv-lib/controls/data-params';
 import { hazardsMetadataState } from './metadata';
 import type { RasterParamGroupConfig } from '../raster-scenario';
 

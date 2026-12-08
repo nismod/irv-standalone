@@ -1,9 +1,9 @@
 import { atom } from 'jotai';
 import { unwrap } from 'jotai/utils';
 
-import { type FeatureLayer, mapFeatureLayersList } from 'lib/api-client';
-import { colorCssToRgb, makeConfig } from 'lib/helpers';
-import { LegendShapeType } from 'lib/map-shapes/ShapeLegend';
+import { type FeatureLayer, mapFeatureLayersList } from '@nismod/irv-lib/api-client';
+import { colorCssToRgb, makeConfig } from '@nismod/irv-lib/helpers';
+import { LegendShapeType } from '@nismod/irv-lib/map-shapes/ShapeLegend';
 
 export interface NetworkLayerMetadata {
   id: string;

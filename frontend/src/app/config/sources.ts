@@ -1,4 +1,4 @@
-import { makeConfig } from 'lib/helpers';
+import { makeConfig } from '@nismod/irv-lib/helpers';
 
 export const SOURCES = makeConfig([
   // {

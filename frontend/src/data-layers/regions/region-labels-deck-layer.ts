@@ -1,4 +1,4 @@
-import { mvtLayer } from 'lib/deck/layers/base';
+import { mvtLayer } from '@nismod/irv-lib/deck/layers/base';
 
 import { BackgroundName } from 'app/config/basemaps';
 import { RegionLevel, REGIONS_METADATA } from './metadata';

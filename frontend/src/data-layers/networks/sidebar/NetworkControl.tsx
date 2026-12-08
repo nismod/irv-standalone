@@ -1,12 +1,12 @@
 import { Box } from '@mui/system';
 import { Alert } from '@mui/material';
-import { FC, type ComponentProps } from 'react';
+import { FC, type ComponentProps, useEffect } from 'react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 
-import { CheckboxTree, recalculateCheckboxStates } from 'lib/controls/checkbox-tree/CheckboxTree';
-import { useUpdateDataParam } from 'lib/state/data-params';
+import { CheckboxTree } from '@nismod/irv-lib/controls/checkbox-tree/CheckboxTree';
+import { useUpdateDataParam } from '@nismod/irv-lib/state/data-params';
 
-import { LayerLabel } from 'lib/sidebar/ui/LayerLabel';
+import { LayerLabel } from '@nismod/irv-lib/sidebar/ui/LayerLabel';
 
 import {
   networkTreeHierarchyState,
@@ -19,54 +19,42 @@ import {
 import { networksMetadataState } from '../state/metadata';
 import { showAdaptationsState, showProtectorFeaturesState } from '../state/layer';
 
-import { protectedFeatureLayersState } from 'lib/state/protected-features';
+import { protectedFeatureLayersState } from '@nismod/irv-lib/state/protected-features';
 import { getAssetLayerDefinition, getLeafNodeIdsForLayerIds } from '../layer-registry';
 
 /**
- * Set the checkbox tree state to true for protected feature layers.
- * @param checkBoxState network checkbox tree state.
+ * Select accessible protected feature layers as tree and permissions data arrive.
  */
 function useSyncProtectedFeatureLayers() {
   const networkTreeConfig = useAtomValue(networkTreeConfigState);
-  const prevLayers = new Set(useAtomValue(networkSelectionState));
-  const allLayerIds = new Set(
-    Object.values(networkTreeConfig.nodes)
-      .filter((n) => !!n.url)
-      .map((n) => n.layerId)
-      .filter((layerId): layerId is string => layerId !== undefined),
-  );
-
+  const selectedNodeIds = useAtomValue(networkSelectionState);
+  const disabledNodeIds = useAtomValue(disabledNetworkNodeIdsState);
   const showProtectorFeatureLayers = useAtomValue(showProtectorFeaturesState);
-  const protectorFeatureLayers = showProtectorFeatureLayers
-    ? new Set(['coast_nodes_cpf'])
-    : new Set();
-
   const protectedFeatureLayers = useAtomValue(protectedFeatureLayersState);
-
   const setCheckboxState = useSetAtom(networkTreeCheckboxState);
 
-  const showLayerIds = protectedFeatureLayers
-    .union(protectorFeatureLayers)
-    .intersection(allLayerIds);
-  const showLayers = new Set(getLeafNodeIdsForLayerIds(networkTreeConfig, showLayerIds));
+  useEffect(() => {
+    if (!showProtectorFeatureLayers) return;
 
-  const doUpdate =
-    showProtectorFeatureLayers && showLayers.symmetricDifference(prevLayers).size !== 0;
+    const layerIds = protectedFeatureLayers.union(new Set(['coast_nodes_cpf']));
+    const nextNodeIds = new Set(
+      getLeafNodeIdsForLayerIds(networkTreeConfig, layerIds).filter(
+        (nodeId) => networkTreeConfig.nodes[nodeId].url && !disabledNodeIds.has(nodeId),
+      ),
+    );
+    if (nextNodeIds.symmetricDifference(new Set(selectedNodeIds)).size === 0) return;
 
-  if (doUpdate) {
-    const newState = {
-      indeterminate: {},
-      checked: {},
-    };
-    prevLayers.forEach((layer: string) => {
-      newState.checked[layer] = false;
-    });
-    showLayers.forEach((layer: string) => {
-      newState.checked[layer] = true;
-    });
-    const resolvedTreeState = recalculateCheckboxStates(newState, networkTreeConfig);
-    setCheckboxState(resolvedTreeState);
-  }
+    const checked = Object.fromEntries(selectedNodeIds.map((nodeId) => [nodeId, false]));
+    for (const nodeId of nextNodeIds) checked[nodeId] = true;
+    setCheckboxState({ checked, indeterminate: {} });
+  }, [
+    disabledNodeIds,
+    networkTreeConfig,
+    protectedFeatureLayers,
+    selectedNodeIds,
+    setCheckboxState,
+    showProtectorFeatureLayers,
+  ]);
 }
 
 /**

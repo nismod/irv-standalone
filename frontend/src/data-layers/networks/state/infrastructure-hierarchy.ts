@@ -1,5 +1,5 @@
-import { type InfrastructureTree } from 'lib/api-client';
-import { type TreeNode } from 'lib/controls/checkbox-tree/tree-node';
+import { type InfrastructureTree } from '@nismod/irv-lib/api-client';
+import { type TreeNode } from '@nismod/irv-lib/controls/checkbox-tree/tree-node';
 
 interface NetworkLayerData {
   label: string;

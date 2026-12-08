@@ -1,6 +1,6 @@
-import { truthyKeys } from 'lib/helpers';
-import { StateEffect } from 'lib/recoil/state-effects/types';
-import { damageSourceState } from 'lib/state/damage-map';
+import { truthyKeys } from '@nismod/irv-lib/helpers';
+import { StateEffect } from '@nismod/irv-lib/recoil/state-effects/types';
+import { damageSourceState } from '@nismod/irv-lib/state/damage-map';
 import { getHazardSelectionAggregate } from 'data-layers/hazards/state/data-selection';
 import { hazardsUIOrderState } from 'data-layers/hazards/state/metadata';
 

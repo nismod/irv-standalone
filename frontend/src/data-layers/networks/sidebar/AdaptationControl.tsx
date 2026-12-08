@@ -5,17 +5,17 @@ import lowerCase from 'lodash/lowerCase';
 import { FormLabel, Slider, Typography } from '@mui/material';
 import { Box } from '@mui/system';
 
-import { CustomNumberSlider } from 'lib/controls/CustomSlider';
-import { ParamDropdown } from 'lib/controls/ParamDropdown';
-import { StateEffectRoot } from 'lib/recoil/state-effects/StateEffectRoot';
+import { CustomNumberSlider } from '@nismod/irv-lib/controls/CustomSlider';
+import { ParamDropdown } from '@nismod/irv-lib/controls/ParamDropdown';
+import { StateEffectRoot } from '@nismod/irv-lib/recoil/state-effects/StateEffectRoot';
 
-import { InputRow } from 'lib/sidebar/ui/InputRow';
-import { InputSection } from 'lib/sidebar/ui/InputSection';
-import { LayerStylePanel } from 'lib/sidebar/ui/LayerStylePanel';
-import { DataParam } from 'lib/sidebar/ui/params/DataParam';
-import { dataParamState } from 'lib/state/data-params';
-import { modelParametersState } from 'lib/model-scenarios/state';
-import { ModelParameterControls } from 'lib/model-scenarios/ModelParameterControls';
+import { InputRow } from '@nismod/irv-lib/sidebar/ui/InputRow';
+import { InputSection } from '@nismod/irv-lib/sidebar/ui/InputSection';
+import { LayerStylePanel } from '@nismod/irv-lib/sidebar/ui/LayerStylePanel';
+import { DataParam } from '@nismod/irv-lib/sidebar/ui/params/DataParam';
+import { dataParamState } from '@nismod/irv-lib/state/data-params';
+import { modelParametersState } from '@nismod/irv-lib/model-scenarios/state';
+import { ModelParameterControls } from '@nismod/irv-lib/model-scenarios/ModelParameterControls';
 
 import {
   adaptationCostBenefitRatioEaelDaysState,

@@ -1,4 +1,4 @@
-import type { DamagesExpected, DamagesRp } from 'lib/api-client';
+import type { DamagesExpected, DamagesRp } from '@nismod/irv-lib/api-client';
 
 export const rcpYearParameters = [
   { rcp: 'baseline', epoch: 2010 },

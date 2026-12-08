@@ -13,7 +13,7 @@ import {
 import { Drawer } from 'vaul';
 import { useAtomValue } from 'jotai';
 
-import { mobileTabHasContentState } from 'lib/map/layouts/tab-has-content';
+import { mobileTabHasContentState } from '@nismod/irv-lib/map/layouts/tab-has-content';
 
 import { MapView } from 'app/map/MapView';
 

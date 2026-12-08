@@ -1,7 +1,7 @@
 import { atom } from 'jotai';
 import { unwrap } from 'jotai/utils';
 
-import type { InteractionGroupConfig } from 'lib/data-map/types';
+import type { InteractionGroupConfig } from '@nismod/irv-lib/data-map/types';
 
 type InteractionGroupsConfig = Record<string, InteractionGroupConfig>;
 

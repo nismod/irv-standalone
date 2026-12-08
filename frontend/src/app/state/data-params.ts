@@ -1,8 +1,8 @@
 import { atom, useAtom, useAtomValue } from 'jotai';
 import { useEffect } from 'react';
 
-import { DataParamGroupConfig } from 'lib/controls/data-params';
-import { syncExternalConfigState } from 'lib/state/data-params';
+import { DataParamGroupConfig } from '@nismod/irv-lib/controls/data-params';
+import { syncExternalConfigState } from '@nismod/irv-lib/state/data-params';
 import { hazardDomainState } from 'data-layers/hazards/state/domains';
 import { networkDomainState } from 'data-layers/networks/state/domains';
 import { riskDomainState } from 'data-layers/risks/state/domains';

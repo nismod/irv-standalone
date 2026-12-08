@@ -8,9 +8,12 @@ WORKDIR /app
 # to enable more efficient caching by docker (we don't reinstall packages when
 # we've only changed application code)
 COPY package.json package-lock.json ./
+COPY packages/irv-lib/package.json packages/irv-lib/package.json
 RUN npm ci
 COPY public public
 COPY src src
+COPY packages/irv-lib/src packages/irv-lib/src
+COPY packages/irv-lib/vite.config.ts packages/irv-lib/tsconfig*.json packages/irv-lib/
 COPY tsconfig.json tsconfig.vite.json eslint.config.js vite.config.ts index.html ./
 COPY .storybook .storybook
 # build to static site

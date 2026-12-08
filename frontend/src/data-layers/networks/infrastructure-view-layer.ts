@@ -1,5 +1,5 @@
-import { ViewLayer, ViewLayerFunctionOptions } from 'lib/data-map/view-layers';
-import { assetDataAccessFunction } from 'lib/data-map/layers/assets/data-access';
+import { ViewLayer, ViewLayerFunctionOptions } from '@nismod/irv-lib/data-map/view-layers';
+import { assetDataAccessFunction } from '@nismod/irv-lib/data-map/layers/assets/data-access';
 
 import { assetViewLayer } from 'data-layers/assets/asset-view-layer';
 

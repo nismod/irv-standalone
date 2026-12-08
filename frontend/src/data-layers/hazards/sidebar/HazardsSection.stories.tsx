@@ -4,7 +4,7 @@ import { HttpResponse, http } from 'msw';
 
 import { HazardsSection } from './HazardsSection';
 import rasterSourceDomains from 'mocks/raster_source_domains.json';
-import { type PaginatedRasterLayerList, type RasterTileSource } from 'lib/api-client';
+import { type PaginatedRasterLayerList, type RasterTileSource } from '@nismod/irv-lib/api-client';
 
 const hazardsResponse: PaginatedRasterLayerList = {
   count: 5,

@@ -1,4 +1,4 @@
-import { makeColorConfig } from 'lib/helpers';
+import { makeColorConfig } from '@nismod/irv-lib/helpers';
 
 export const TERRESTRIAL_LANDUSE_COLORS = makeColorConfig({
   Bamboo: '#8cae26',

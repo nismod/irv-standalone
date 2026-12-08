@@ -1,25 +1,25 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
-import { HttpResponse, http } from 'msw';
+import { HttpResponse, delay, http } from 'msw';
 import { useEffect, useState } from 'react';
 import { Provider, createStore, useAtomValue } from 'jotai';
 
 import { NetworksSection } from './NetworksSection';
 import { adaptationScenarioState, networksLayerState } from '../state/layer';
-import { selectionState } from 'lib/state/interactions/interaction-state';
-import { useSaveViewLayers } from 'lib/state/layers/view-layers';
+import { selectionState } from '@nismod/irv-lib/state/interactions/interaction-state';
+import { useSaveViewLayers } from '@nismod/irv-lib/state/layers/view-layers';
 import {
   protectedFeatureAdaptationsState,
   protectedFeatureLayerDataState,
-} from 'lib/state/protected-features';
+} from '@nismod/irv-lib/state/protected-features';
 import {
   sectionStyleOptionsState,
   sectionStyleValueState,
   sectionVisibilityState,
   sidebarSectionExpandedState,
-} from 'lib/state/sections';
-import { STORAGE_PREFIX } from 'lib/state/map-view/map-url';
-import type { VectorTarget } from 'lib/data-map/types';
+} from '@nismod/irv-lib/state/sections';
+import { STORAGE_PREFIX } from '@nismod/irv-lib/state/map-view/map-url';
+import type { VectorTarget } from '@nismod/irv-lib/data-map/types';
 
 const layerId = 'coast_nodes_cpf';
 const featureId = 123;
@@ -36,8 +36,10 @@ function handlers(hasAssetScenario: boolean) {
     http.get('/api/map/raster-layers', () =>
       HttpResponse.json({ count: 0, next: null, previous: null, results: [] }),
     ),
-    http.get('/api/map/feature-layers', () =>
-      HttpResponse.json({
+    http.get('/api/map/feature-layers', async () => {
+      // The tree can arrive before the permissions that enable its checkboxes.
+      if (!hasAssetScenario) await delay(300);
+      return HttpResponse.json({
         count: 1,
         next: null,
         previous: null,
@@ -54,8 +56,8 @@ function handlers(hasAssetScenario: boolean) {
             has_access: true,
           },
         ],
-      }),
-    ),
+      });
+    }),
     http.get('/api/map/datasets', ({ request }) => {
       const isHazards = new URL(request.url).searchParams.get('group') === 'hazards';
       const results = isHazards

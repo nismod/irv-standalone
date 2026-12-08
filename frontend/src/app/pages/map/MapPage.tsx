@@ -1,8 +1,8 @@
 import { FC } from 'react';
 
-import { ErrorBoundary } from 'lib/react/ErrorBoundary';
-import { StateEffectRoot } from 'lib/recoil/state-effects/StateEffectRoot';
-import { useSyncRecoilState } from 'lib/recoil/sync-state';
+import { ErrorBoundary } from '@nismod/irv-lib/react/ErrorBoundary';
+import { StateEffectRoot } from '@nismod/irv-lib/recoil/state-effects/StateEffectRoot';
+import { useSyncRecoilState } from '@nismod/irv-lib/recoil/sync-state';
 
 import { viewState, viewStateEffect, viewStateEffectState } from 'app/state/view';
 

@@ -1,9 +1,9 @@
 import { createElement } from 'react';
 
-import { rasterTileLayer } from 'lib/deck/layers/raster-tile-layer';
-import { ViewLayer } from 'lib/data-map/view-layers';
-import { RasterTarget } from 'lib/data-map/types';
-import { type RasterLayer } from 'lib/api-client';
+import { rasterTileLayer } from '@nismod/irv-lib/deck/layers/raster-tile-layer';
+import { ViewLayer } from '@nismod/irv-lib/data-map/view-layers';
+import { RasterTarget } from '@nismod/irv-lib/data-map/types';
+import { type RasterLayer } from '@nismod/irv-lib/api-client';
 
 import { HazardLegend } from './HazardLegend';
 import { HazardHoverDescription } from './HazardHoverDescription';

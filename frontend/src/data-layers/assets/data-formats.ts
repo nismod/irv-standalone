@@ -1,5 +1,5 @@
-import { FieldSpec, FormatConfig } from 'lib/data-map/view-layers';
-import { isNullish, numFormat, numFormatFinancial, paren } from 'lib/helpers';
+import { FieldSpec, FormatConfig } from '@nismod/irv-lib/data-map/view-layers';
+import { isNullish, numFormat, numFormatFinancial, paren } from '@nismod/irv-lib/helpers';
 import startCase from 'lodash/startCase';
 
 type HazardsMetadata = Record<string, { label: string }>;

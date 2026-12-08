@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw';
 import mockItemSearch from 'mocks/details/adaptations/mockItemSearch.json';
 import mockItem from 'mocks/details/adaptations/mockItem.json';
 import rasterSourceDomains from 'mocks/raster_source_domains.json';
-import { type RasterTileSource } from 'lib/api-client';
+import { type RasterTileSource } from '@nismod/irv-lib/api-client';
 
 const API_SEARCH_PATH =
   location.hostname === 'nismod.github.io'

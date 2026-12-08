@@ -1,32 +1,32 @@
 import { Suspense, useCallback } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 
-import { DataMapTooltip } from 'lib/data-map/DataMapTooltip';
-import { MapBoundsFitter, mapFitBoundsState } from 'lib/map/MapBoundsFitter';
-import { MapHud } from 'lib/map/hud/MapHud';
-import { MapHudRegion } from 'lib/map/hud/MapHudRegion';
+import { DataMapTooltip } from '@nismod/irv-lib/data-map/DataMapTooltip';
+import { MapBoundsFitter, mapFitBoundsState } from '@nismod/irv-lib/map/MapBoundsFitter';
+import { MapHud } from '@nismod/irv-lib/map/hud/MapHud';
+import { MapHudRegion } from '@nismod/irv-lib/map/hud/MapHudRegion';
 import {
   MapHudAttributionControl,
   MapHudNavigationControl,
   MapHudScaleControl,
-} from 'lib/map/hud/map-controls';
-import { MapSearch } from 'lib/map/place-search/MapSearch';
-import { PlaceSearchResult } from 'lib/map/place-search/use-place-search';
-import { ErrorBoundary } from 'lib/react/ErrorBoundary';
-import { withProps } from 'lib/react/with-props';
-import { MapLegend } from 'lib/map/legend/MapLegend';
-import { TooltipContent } from 'lib/map/tooltip/TooltipContent';
+} from '@nismod/irv-lib/map/hud/map-controls';
+import { MapSearch } from '@nismod/irv-lib/map/place-search/MapSearch';
+import { PlaceSearchResult } from '@nismod/irv-lib/map/place-search/use-place-search';
+import { ErrorBoundary } from '@nismod/irv-lib/react/ErrorBoundary';
+import { withProps } from '@nismod/irv-lib/react/with-props';
+import { MapLegend } from '@nismod/irv-lib/map/legend/MapLegend';
+import { TooltipContent } from '@nismod/irv-lib/map/tooltip/TooltipContent';
 
 import { globalStyleVariables } from 'app/theme';
 import { useIsMobile } from 'app/use-is-mobile';
 import { layerHoverStates } from 'app/state/interactions/interaction-state';
-import { damageSourceState } from 'lib/state/damage-map';
+import { damageSourceState } from '@nismod/irv-lib/state/damage-map';
 
 import { MapLayerSelection } from './layers/MapLayerSelection';
 import { BaseMapContainer } from './BaseMap';
 import { DataMapContainer } from './DataMap';
-import { MapInteractionModeSelector } from 'lib/map/pixel-driller/InteractionModeSelector';
-import { LocationMarker } from 'lib/map/pixel-driller/LocationMarker';
+import { MapInteractionModeSelector } from '@nismod/irv-lib/map/pixel-driller/InteractionModeSelector';
+import { LocationMarker } from '@nismod/irv-lib/map/pixel-driller/LocationMarker';
 
 const AppPlaceSearch = () => {
   const setFitBounds = useSetAtom(mapFitBoundsState);

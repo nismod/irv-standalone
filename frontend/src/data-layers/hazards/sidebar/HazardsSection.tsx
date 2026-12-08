@@ -1,8 +1,8 @@
 import { FC } from 'react';
 
-import { SidebarPanel } from 'lib/sidebar/SidebarPanel';
+import { SidebarPanel } from '@nismod/irv-lib/sidebar/SidebarPanel';
 import { Box } from '@mui/system';
-import { ErrorBoundary } from 'lib/react/ErrorBoundary';
+import { ErrorBoundary } from '@nismod/irv-lib/react/ErrorBoundary';
 
 import { HazardsControl } from './HazardsControl';
 import { useSyncConfigState } from 'app/state/data-params';

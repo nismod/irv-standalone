@@ -20,12 +20,16 @@ import { NavLink as RouterNavLink, LinkProps as RouterLinkProps } from 'react-ro
 
 import { viewSectionsState } from 'app/config/views';
 import { useIsMobile } from './use-is-mobile';
-import { withProps } from 'lib/react/with-props';
-import { mapLatUrlState, mapLonUrlState, mapZoomUrlState } from 'lib/state/map-view/map-url';
+import { withProps } from '@nismod/irv-lib/react/with-props';
+import {
+  mapLatUrlState,
+  mapLonUrlState,
+  mapZoomUrlState,
+} from '@nismod/irv-lib/state/map-view/map-url';
 import { globalStyleVariables } from 'app/theme';
 import { useAtomValue } from 'jotai';
-import { mapViewConfig } from 'lib/state/map-view/map-view-config';
-import { useAuthSessionQuery, useLogoutMutation } from 'lib/auth/use-auth-session';
+import { mapViewConfig } from '@nismod/irv-lib/state/map-view/map-view-config';
+import { useAuthSessionQuery, useLogoutMutation } from '@nismod/irv-lib/auth/use-auth-session';
 
 const Link = styled(MuiLink)({
   color: 'inherit',
