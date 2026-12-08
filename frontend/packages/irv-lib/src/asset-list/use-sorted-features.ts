@@ -5,15 +5,10 @@ import pick from 'lodash/pick';
 import { atom, useAtomValue } from 'jotai';
 import { atomFamily } from 'jotai-family';
 
-import { createClient } from '../api-client/client';
 import { mapFeaturesSortedByRetrieve } from '../api-client/sdk.gen';
 import { SortedFeature } from '../api-client/types.gen';
 import { BoundingBox } from '../bounding-box';
 import { FieldSpec } from '../data-map/view-layers';
-
-const apiClient = createClient({
-  baseUrl: 'api',
-});
 
 export interface PageInfo {
   page?: number;
@@ -48,7 +43,6 @@ const sortedFeaturesState = atomFamily((queryKey: string) => {
         };
       }
       const { data } = await mapFeaturesSortedByRetrieve({
-        client: apiClient,
         path: {
           field_group: fieldGroup,
         },
