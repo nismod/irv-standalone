@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import url from '@rollup/plugin-url';
 import svgr from '@svgr/rollup';
@@ -9,16 +9,19 @@ const externalPackages = new Set([
   ...Object.keys(manifest.dependencies),
   ...Object.keys(manifest.peerDependencies),
 ]);
+const sourceDir = path.resolve(import.meta.dirname, 'src');
+const publicModules = globSync('**/*.{ts,tsx}', {
+  cwd: sourceDir,
+  exclude: ['**/*.d.ts', '**/*.test.{ts,tsx}', 'api-client/**', 'assets/**', 'internal/**'],
+}).sort();
 const entries = Object.fromEntries(
-  Object.values(manifest.exports)
-    .filter((target): target is { import: string } => typeof target === 'object')
-    .map((target) => {
-      const name = target.import.slice('./dist/esm/'.length, -'.js'.length);
-      const stem = path.resolve(import.meta.dirname, 'src', name);
-      const source = [`${stem}.ts`, `${stem}.tsx`].find((candidate) => existsSync(candidate));
-      if (!source) throw new Error(`Missing source for ${target.import}`);
-      return [name, source];
-    }),
+  ['api-client/index.ts', ...publicModules].map((file) => [
+    file
+      .split(path.sep)
+      .join('/')
+      .replace(/\.tsx?$/, ''),
+    path.join(sourceDir, file),
+  ]),
 );
 
 export default defineConfig({
@@ -33,6 +36,9 @@ export default defineConfig({
       cssFileName: 'maplibre',
     },
     rolldownOptions: {
+      output: {
+        chunkFileNames: 'assets/[name]-[hash].js',
+      },
       external: (id) => {
         if (id.includes('?worker') || id.endsWith('.css')) return false;
         const packageName = id
