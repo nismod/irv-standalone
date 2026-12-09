@@ -1,8 +1,12 @@
 # IRV library
 
 `@nismod/irv-lib` is a private browser ESM package for IRV maps, controls, state,
-and API access. Its public subpaths are listed in [package.json](package.json).
-The app and Storybook use the built package through those subpaths.
+and API access. Import a built module by its extensionless path relative to
+`src/`, for example `@nismod/irv-lib/data-map/layers/assets/source`. New
+`.ts` and `.tsx` modules are picked up on build, excluding tests and
+declaration files. The top-level `src/internal/` and `src/assets/`
+directories are private. Use `@nismod/irv-lib/api-client` for the generated
+API client.
 
 From `frontend`, use `npm install` to install the workspace and
 `npm run build:lib` to build its JavaScript, assets, and TypeScript declarations.
@@ -10,6 +14,9 @@ Run the workspace unit tests with `npm test --workspace @nismod/irv-lib`.
 To build from this directory outside the workspace, run `npm install` followed
 by `npm run build`. Run `npm pack` after building to create a tarball for
 installation in another project.
+
+Restart the development or Storybook command after adding, renaming, or
+removing a library module so the build rediscovers its entry points.
 
 Import `@nismod/irv-lib/maplibre.css` in applications that render the base map.
 Vite consumers should add `@nismod/irv-lib` to `optimizeDeps.exclude` to keep

@@ -15,9 +15,9 @@ interface, declared dependencies, and built assets for the maps.
 
 Move the library to `frontend/packages/irv-lib` as the private npm workspace
 `@nismod/irv-lib`. Keep one lockfile in `frontend`. The app and Storybook
-import explicit subpaths from the package's `exports` map. ESLint guards
-against imports from the library into app source and against direct imports
-of library source by app code.
+import built modules through the package's `exports` subpath pattern. ESLint
+guards against imports from the library into app source and against direct
+imports of library source by app code.
 
 Build browser ESM with Vite and emit TypeScript declarations. The package
 build transforms the SVG shapes and emits the MapLibre stylesheet and worker.
