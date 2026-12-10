@@ -138,8 +138,10 @@ def reload_features(features, tilelayers):
             if feature.pk is None or feature.pk in seen:
                 raise ValueError(f"Missing or duplicate feature UID: {feature.pk}")
             seen.add(feature.pk)
+            if feature.layer_id not in tilelayers:
+                raise ValueError(f"Feature UID {feature.pk} targets layer {feature.layer_id} outside this source")
             existing = Feature.objects.filter(pk=feature.pk).first()
-            if existing and existing.layer_id not in tilelayers:
+            if existing and existing.layer_id != feature.layer_id:
                 raise ValueError(f"Feature UID {feature.pk} already belongs to {existing.layer_id}")
             feature.save(force_insert=existing is None)
         if not seen:

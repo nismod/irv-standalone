@@ -153,6 +153,7 @@ rule coastal_adaptation_protected_assets_to_db:
     input:
         network=network_log_for_damage,
         protector="logs/network/coastal_protection_areas.txt",
+        network_layers=config["network_layers"],
         avoided_risk=f"{config['analysis_data_dir']}/results/adaptation_benefits_costs_bcr/coastal_{{layer}}_adaptation_costs_avoided_EAD_EAEL.csv",
         protector_dict=f"{config['analysis_data_dir']}/results/coastal_protection_assets/network_protection_mappings/{{layer}}_coastal_filtered.parquet",
         uid=f"{config['analysis_data_dir']}/processed_data/networks_uids/id_lookups/{{layer}}_ids.parquet",

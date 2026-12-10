@@ -150,7 +150,7 @@ if __name__ == "__main__":
         uid_fname = snakemake.input.uid
         layer_name = snakemake.wildcards.layer
         output = snakemake.output
-        network_layers_fname = snakemake.config["network_layers"]
+        network_layers_fname = snakemake.input.network_layers
     except NameError:
         print("Expected to run from snakemake")
         exit()

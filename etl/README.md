@@ -125,8 +125,9 @@ The importer creates missing feature identities and layers atomically, rejects
 raster ID collisions and conflicting CSV definitions, and leaves existing
 metadata and ordering intact. It reports differing metadata and layers without
 a dataset. `link_feature_layers` assigns matching dataset IDs only; review
-remaining assignments in Django admin. Tree and style links are not reconciled
-by this importer and must be reviewed separately. Unassigned layers are not
+remaining assignments in Django admin. The importer links matching unlinked styles
+and tree leaves when safe, and reports conflicts without changing curated links,
+hierarchy or order. Review reported conflicts. Unassigned layers are not
 available through the application.
 
 Run `snakemake --cores 1 load_to_database` to load the standard feature,
@@ -166,8 +167,8 @@ snakemake --cores 1 --forcerun feature_layers_to_db logs/feature_layers.txt
 
 Use a disposable PostGIS database for initial and repeated imports, changed-input
 and interruption tests. Rehearse against a staging copy before production.
-Review unassigned datasets, tree and style links, raster access and pixel-stack
-catalogues separately; these steps are not handled by the Jamaica loaders.
+Review unassigned datasets, reported tree and style conflicts, raster access and
+pixel-stack catalogues separately.
 
 ### GDAL tools
 

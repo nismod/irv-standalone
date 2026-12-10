@@ -5,7 +5,7 @@ import csv
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from map.models import FeatureLayer, LayerIdentity
+from map.models import FeatureLayer, FeatureLayerStyle, InfrastructureTree, LayerIdentity
 
 
 class Command(BaseCommand):
@@ -37,6 +37,9 @@ class Command(BaseCommand):
 
         created = 0
         conflicts = []
+        link_conflicts = []
+        linked_styles = 0
+        linked_leaves = 0
         with transaction.atomic():
             for layer_id, metadata in rows.items():
                 identity, _ = LayerIdentity.objects.get_or_create(
@@ -51,11 +54,42 @@ class Command(BaseCommand):
                 created += is_new
                 if not is_new and tuple(getattr(layer, f) for f in fields[1:]) != metadata:
                     conflicts.append(layer_id)
+
+                style = FeatureLayerStyle.objects.filter(pk=layer_id).first()
+                if style and style.feature_layer_id is None:
+                    if FeatureLayerStyle.objects.filter(feature_layer_id=layer_id).exists():
+                        link_conflicts.append(f"style {layer_id!r}: layer already has a different style")
+                    else:
+                        style.feature_layer_id = layer_id
+                        style.save(update_fields=["feature_layer"])
+                        linked_styles += 1
+                elif style and style.feature_layer_id != layer_id:
+                    link_conflicts.append(f"style {layer_id!r}: already linked to {style.feature_layer_id!r}")
+
+                node = InfrastructureTree.objects.filter(pk=layer_id).first()
+                if node:
+                    if node.feature_layer_id and node.feature_layer_id != layer_id:
+                        link_conflicts.append(f"tree node {layer_id!r}: already linked to {node.feature_layer_id!r}")
+                    elif node.children.exists():
+                        link_conflicts.append(f"tree node {layer_id!r}: has children")
+                    elif node.feature_layer_id is None:
+                        other = InfrastructureTree.objects.filter(feature_layer_id=layer_id).first()
+                        if other:
+                            link_conflicts.append(f"tree node {layer_id!r}: layer already linked to {other.pk!r}")
+                        else:
+                            node.feature_layer_id = layer_id
+                            node.save(update_fields=["feature_layer"])
+                            linked_leaves += 1
             unassigned = list(LayerIdentity.objects.filter(
                 pk__in=rows, dataset__isnull=True,
             ).order_by("pk").values_list("pk", flat=True))
 
         self.stdout.write(f"Created {created} feature layer(s); reused {len(rows) - created}.")
+        self.stdout.write(f"Linked {linked_styles} style(s) and {linked_leaves} tree node(s).")
+        if link_conflicts:
+            self.stdout.write(self.style.WARNING(
+                "Layer link conflicts (existing links preserved): " + "; ".join(sorted(link_conflicts))
+            ))
         if conflicts:
             self.stdout.write(self.style.WARNING(
                 "Existing metadata differs and was preserved: " + ", ".join(sorted(conflicts))

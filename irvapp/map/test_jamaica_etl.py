@@ -135,6 +135,65 @@ class JamaicaETLTests(TestCase):
         self.assertFalse(Feature.objects.filter(pk=12).exists())
         self.assertEqual(Feature.objects.get(pk=10).string_id, 'updated')
 
+    def test_coastal_script_entrypoints_use_their_named_network_input(self):
+        import runpy
+        from types import SimpleNamespace
+        import pandas as pd
+
+        Feature.objects.create(id=11, string_id='p1', layer=self.feature.layer,
+                               properties={}, geom=Point(2, 3, srid=4326))
+        directory = Path(self.tmp.name)
+        regular = directory / 'regular.csv'
+        areal = directory / 'areal.csv'
+        pd.DataFrame([{'damage_ref': 'asset', 'asset_id_column': 'asset_id'}]).to_csv(regular, index=False)
+        pd.DataFrame([{'damage_ref': 'protection', 'asset_id_column': 'id'}]).to_csv(areal, index=False)
+        risk = directory / 'risk.csv'
+        pd.DataFrame([{'id': 'p1', 'adaptation_option': 'raise',
+                       'flood_depth_protection_level': 1.0, 'adapt_cost_npv': 3.0,
+                       'coastal__rcp_4.5__avoided_EAD_mean': 9.0}]).to_csv(risk, index=False)
+        uid = self.parquet('area_uid.parquet', {'id': ['p1'], 'uid': [11]})
+        output = directory / 'area.txt'
+        workflow = SimpleNamespace(
+            input=SimpleNamespace(avoided_risk=risk, uid=uid, network_layers=areal),
+            wildcards=SimpleNamespace(layer='protection'), output=output,
+            config={'network_layers': regular},
+        )
+        runpy.run_path(str(ETL_SCRIPTS / 'adaptation_to_db.py'), run_name='__main__', init_globals={'snakemake': workflow})
+        self.assertTrue(output.exists())
+        self.assertEqual(AdaptationCostBenefit.objects.get(feature_id=11).protector_feature_id, 11)
+
+        pd.DataFrame([{'asset_id': 'r1', 'adaptation_option': 'protect', 'adapt_cost_npv': 3.0,
+                       'coastal__rcp_4.5__avoided_EAD_mean': 9.0}]).to_csv(risk, index=False)
+        uid = self.parquet('asset_uid.parquet', {'asset_id': ['r1'], 'uid': [10]})
+        protector_uid = self.parquet('protector_uid.parquet', {'id': ['p1'], 'uid': [11]})
+        mappings = self.parquet('mappings.parquet', {'asset_id': ['r1'], 'flood_id': ['p1']})
+        output = directory / 'asset.txt'
+        workflow = SimpleNamespace(
+            input=SimpleNamespace(avoided_risk=risk, uid=uid, p_uid=protector_uid,
+                                  protector_dict=mappings, network_layers=regular),
+            wildcards=SimpleNamespace(layer='asset'), output=output,
+            config={'network_layers': areal},
+        )
+        runpy.run_path(str(ETL_SCRIPTS / 'coastal_adaptation_to_db.py'), run_name='__main__', init_globals={'snakemake': workflow})
+        self.assertTrue(output.exists())
+        self.assertEqual(AdaptationCostBenefit.objects.get(feature_id=10).protector_feature_id, 11)
+
+    def test_feature_reload_rejects_layer_changes_and_out_of_scope_layers(self):
+        from networks_to_db import reload_features
+        FeatureLayer.objects.create(layer_name='roads_b', sector='transport', subsector='road', asset_type='edge')
+        FeatureLayer.objects.create(layer_name='other', sector='transport', subsector='road', asset_type='edge')
+        moved = Feature(id=10, string_id='changed', layer_id='roads_b', properties={}, geom=Point(3, 4, srid=4326))
+        new_feature = Feature(id=12, string_id='new', layer_id='roads', properties={}, geom=Point(1, 2, srid=4326))
+        with self.assertRaisesRegex(ValueError, 'already belongs to roads'):
+            reload_features([new_feature, moved], ['roads', 'roads_b'])
+        self.assertFalse(Feature.objects.filter(pk=12).exists())
+        self.feature.refresh_from_db()
+        self.assertEqual((self.feature.layer_id, self.feature.string_id), ('roads', 'r1'))
+        outside = Feature(id=20, string_id='new', layer_id='other', properties={}, geom=Point(1, 2, srid=4326))
+        with self.assertRaisesRegex(ValueError, 'outside this source'):
+            reload_features([outside], ['roads', 'roads_b'])
+        self.assertFalse(Feature.objects.filter(pk=20).exists())
+
     def test_export_has_database_uid_and_no_embedded_scenarios(self):
         from db_to_geojsonseq import feature_as_geojson
         result = feature_as_geojson(self.feature)
