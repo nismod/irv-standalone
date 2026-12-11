@@ -2,7 +2,13 @@
 
 This directory records significant architectural decisions and their context.
 Each record states the decision and its consequences so that future changes can
-revisit it with the original constraints in view.
+revisit it with the original constraints in view. These records document existing
+behavior; the dates are when the records were written.
+
+Published ADRs are immutable snapshots of decisions at the time they were
+written. Record amendments or superseding decisions in a new numbered ADR that
+links to the original. Add new records to this index without rewriting earlier
+records.
 
 ## Records
 
@@ -11,3 +17,5 @@ revisit it with the original constraints in view.
 - [0003: Model scenario selection](0003-model-scenario-selection.md)
 - [0004: IRV library ESM package](0004-irv-library-esm-package.md)
 - [0005: Domain layers and hazard scenarios](0005-domain-layers-and-hazard-scenarios.md)
+- [0006: Undefended expected damage](0006-undefended-expected-damage.md)
+- [0007: Protection standard as a model parameter](0007-protection-standard-model-parameter.md)

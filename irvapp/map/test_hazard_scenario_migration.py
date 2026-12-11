@@ -14,7 +14,7 @@ class HazardScenarioMigrationTests(TransactionTestCase):
         before = [("map", "0036_rename_infrastructurenode_infrastructuretree")]
         after = [("map", "0037_domain_layers_and_hazard_scenarios")]
         executor = MigrationExecutor(connection)
-        self.addCleanup(lambda: MigrationExecutor(connection).migrate(after))
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(executor.loader.graph.leaf_nodes()))
         executor.migrate(before)
         apps = executor.loader.project_state(before).apps
         Dataset = apps.get_model("map", "Dataset")
@@ -95,3 +95,60 @@ class HazardScenarioMigrationTests(TransactionTestCase):
         restored = LegacyExpected.objects.get(id=storm.id)
         self.assertEqual((restored.hazard, restored.parameter_set_id, restored.ead_mean),
                          ("storm", parameters["damages_expected"].pk, 20))
+
+
+class ExpectedDamageProtectionMigrationTests(TransactionTestCase):
+    def test_rejects_defended_only_pairs_and_preserves_undefended_results_on_retry(self):
+        before = [("map", "0037_domain_layers_and_hazard_scenarios")]
+        after = [("map", "0038_remove_expected_damage_protection_standard")]
+        executor = MigrationExecutor(connection)
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(executor.loader.graph.leaf_nodes()))
+        executor.migrate(before)
+        apps = executor.loader.project_state(before).apps
+        identity = apps.get_model("map", "LayerIdentity").objects.create(id="roads", kind="feature")
+        layer = apps.get_model("map", "FeatureLayer").objects.create(
+            identity=identity, sector="transport", subsector="road", asset_type="edge",
+        )
+        feature, other_feature = [
+            apps.get_model("map", "Feature").objects.create(
+                layer=layer, string_id=code, properties={}, geom=Point(0, 0, srid=4326),
+            )
+            for code in ("r1", "r2")
+        ]
+        hazard = apps.get_model("map", "Hazard").objects.create(code="flood")
+        parameters = apps.get_model("map", "ModelParameterSet").objects.create(
+            model_type="damages_expected", canonical_key="{}",
+        )
+        scenario = apps.get_model("map", "HazardScenario").objects.create(hazard=hazard, parameter_set=parameters)
+        old_results = apps.get_model("map", "DamagesExpected").objects
+        undefended = old_results.create(scenario=scenario, feature=feature, protection_standard=0, ead_mean=42)
+        defended = old_results.create(scenario=scenario, feature=feature, protection_standard=100, ead_mean=11)
+        unpaired = [
+            old_results.create(scenario=scenario, feature=other_feature, protection_standard=standard, ead_mean=7)
+            for standard in (50, 100)
+        ]
+
+        try:
+            with self.assertRaisesMessage(RuntimeError, "Found 1 expected-damage asset/scenario pairs"):
+                MigrationExecutor(connection).migrate(after)
+            self.assertCountEqual(
+                old_results.values_list("id", flat=True), [undefended.id, defended.id, *(row.id for row in unpaired)],
+            )
+        finally:
+            # Repair the pair so the migration can also complete during cleanup.
+            other_undefended = old_results.create(
+                scenario=scenario, feature=other_feature, protection_standard=0, ead_mean=29,
+            )
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(after)
+        results = executor.loader.project_state(after).apps.get_model("map", "DamagesExpected").objects
+        self.assertEqual(dict(results.values_list("id", "ead_mean")), {
+            undefended.id: 42, other_undefended.id: 29,
+        })
+        self.assertEqual(results.get(id=undefended.id).pk, (scenario.pk, feature.pk))
+
+        MigrationExecutor(connection).migrate(before)
+        self.assertCountEqual(old_results.values_list("id", "protection_standard"), [
+            (undefended.id, 0), (other_undefended.id, 0),
+        ])

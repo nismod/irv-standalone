@@ -146,6 +146,18 @@ fresh run name. Omit `--replace` so existing adaptation results and their run
 ownership are preserved. See [ADR 0005](adr/0005-domain-layers-and-hazard-scenarios.md)
 for the domain layer and hazard scenario decisions.
 
+Migration `map.0038` keeps the undefended expected-damage row and its ID for
+each asset and scenario. It stops if an asset and scenario have defended
+results but lack an undefended result. Back up expected damage before the
+upgrade to retain the defended variants. Apply the migration while the app
+and ETL writers are paused, then release the matching backend and frontend.
+See [ADR 0006](adr/0006-undefended-expected-damage.md) for the decision.
+
+Expected-damage requests reject `protection_standard` as a top-level result
+dimension, including the value `0`. Models that vary by protection standard
+can include it in `parameters`, like `epoch` or `rcp`. See
+[ADR 0007](adr/0007-protection-standard-model-parameter.md).
+
 The first time that you run the Django app, the backend database will be empty.
 The next step runs `pg_restore` to load data to the database from a backup.
 This runs `pg_restore` on the host against the database running in
@@ -228,10 +240,9 @@ feature records and raster/dataset configuration. Preview with `--dry-run` first
 Replacement and generation run in one transaction: a failure restores the old
 results. Large replacements hold locks on result tables until they commit.
 
-The command creates expected annual damage at protection standards 0 and 100,
-return-period damage and three visibly
-named synthetic adaptation options with positive costs. Larger samples include
-zero and missing values. The first sampled feature in each layer acts as a
+The command creates undefended expected annual damage, return-period damage
+and three visibly named synthetic adaptation options with positive costs.
+Larger samples include zero and missing values. The first sampled feature in each layer acts as a
 synthetic protector, including a self-protection result; the output lists its
 ID. Full-network runs use one default protector per 100 features to keep
 protected-feature responses manageable. Alternatively, repeat `--protector-id`
@@ -276,7 +287,7 @@ See `./deploy` directory for details.
 
 Scenario controls use selects by default. Set `numericControl="slider"` on
 `ModelParameterControls`, `DamageSourceControl`, or `FieldSpecControl` to render
-finite numeric options as sliders, including GWL, SLR, and protection standards.
+finite numeric options as sliders, including GWL and SLR.
 Sliders stop only at available catalogue values and preserve valid scenario
 combinations. Categorical values and numeric strings remain selects; controls
 with a single available value are disabled.

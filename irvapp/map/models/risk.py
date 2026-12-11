@@ -143,7 +143,7 @@ class AdaptationCostBenefit(models.Model):
 
 
 class DamagesExpected(models.Model):
-    pk = models.CompositePrimaryKey("scenario_id", "feature_id", "protection_standard")
+    pk = models.CompositePrimaryKey("scenario_id", "feature_id")
     id = models.BigIntegerField(
         editable=False,
         null=True,
@@ -152,7 +152,6 @@ class DamagesExpected(models.Model):
     )
     feature = models.ForeignKey(Feature, models.CASCADE)
     scenario = models.ForeignKey(HazardScenario, models.PROTECT, db_index=False)
-    protection_standard = models.IntegerField()
     ead_amin = models.FloatField(blank=True, null=True)
     ead_mean = models.FloatField(blank=True, null=True)
     ead_amax = models.FloatField(blank=True, null=True)
@@ -162,10 +161,6 @@ class DamagesExpected(models.Model):
 
     class Meta:
         db_table = "damages_expected"
-        indexes = [models.Index(
-            fields=["scenario", "protection_standard", "feature"],
-            name="damage_expected_scenario_idx",
-        )]
 
 
 class DamagesRp(models.Model):

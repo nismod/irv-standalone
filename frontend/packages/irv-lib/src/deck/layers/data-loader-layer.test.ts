@@ -17,7 +17,7 @@ describe('tile attribute loading', () => {
     const loader = new DataLoader('tile-test', 'roads', {
       fieldGroup: 'damages_expected',
       field: 'ead_mean',
-      fieldDimensions: { hazard: 'all', parameters: { gwl: 2 }, protection_standard: 0 },
+      fieldDimensions: { hazard: 'all', parameters: { gwl: 2 } },
     });
     dataLoaderLayer(
       {

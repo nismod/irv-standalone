@@ -8,7 +8,6 @@ describe('damage labels', () => {
       field: 'ead_mean',
       fieldDimensions: {
         parameters: { GWL: 2 },
-        protection_standard: 0,
         hazard_parameters: { fluvial: { GWL: 2 }, pluvial: { GWL: 2 } },
       },
     };

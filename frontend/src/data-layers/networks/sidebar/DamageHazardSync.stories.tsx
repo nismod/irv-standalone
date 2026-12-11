@@ -118,7 +118,6 @@ const handlers = [
             scenarios.map((parameters) => ({
               hazard: id,
               parameters,
-              protection_standard: 0,
             })),
           )
         : [],
@@ -313,20 +312,8 @@ export const AllHazardParameters: Story = {
       handlers: [
         http.get('/api/map/model-scenarios/damages_expected', () =>
           HttpResponse.json([
-            ...[0, 20].flatMap((SLR) =>
-              [0, 100].map((protection_standard) => ({
-                hazard: 'coastal',
-                parameters: { SLR },
-                protection_standard,
-              })),
-            ),
-            ...[2, 3].flatMap((GWL) =>
-              [0, 100].map((protection_standard) => ({
-                hazard: 'fluvial',
-                parameters: { GWL },
-                protection_standard,
-              })),
-            ),
+            ...[0, 20].map((SLR) => ({ hazard: 'coastal', parameters: { SLR } })),
+            ...[2, 3].map((GWL) => ({ hazard: 'fluvial', parameters: { GWL } })),
           ]),
         ),
         http.get('/api/tiles/raster/sources/:datasetId/domains', ({ params }) =>
@@ -374,10 +361,9 @@ export const AllHazardParameters: Story = {
     await userEvent.keyboard('{End}');
     expect(gwl).toHaveAttribute('aria-valuetext', '3');
     expect(slr).toHaveAttribute('aria-valuetext', '20');
-    const protection = damagePanel.getByRole('slider', { name: 'Protection standard' });
-    protection.focus();
-    await userEvent.keyboard('{End}');
-    expect(protection).toHaveAttribute('aria-valuetext', '100');
+    expect(
+      damagePanel.queryByRole('slider', { name: 'Protection standard' }),
+    ).not.toBeInTheDocument();
     await waitFor(() => {
       expect(river).toHaveAttribute('aria-expanded', 'true');
       expect(coastal).toHaveAttribute('aria-expanded', 'true');
@@ -431,10 +417,9 @@ export const SelectedHazards: Story = {
             ...[0, 20].map((SLR) => ({
               hazard: 'coastal',
               parameters: { SLR },
-              protection_standard: 0,
             })),
             ...['fluvial', 'pluvial'].flatMap((hazard) =>
-              [2, 3].map((GWL) => ({ hazard, parameters: { GWL }, protection_standard: 0 })),
+              [2, 3].map((GWL) => ({ hazard, parameters: { GWL } })),
             ),
           ]),
         ),

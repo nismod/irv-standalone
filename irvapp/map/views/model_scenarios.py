@@ -15,7 +15,6 @@ from map.models import (
 class ModelScenarioSerializer(serializers.Serializer):
     hazard = serializers.CharField()
     parameters = serializers.DictField(child=serializers.JSONField())
-    protection_standard = serializers.IntegerField(required=False)
     adaptation_name = serializers.CharField(required=False)
     adaptation_protection_level = serializers.FloatField(required=False)
 
@@ -72,7 +71,7 @@ class ModelScenariosView(APIView):
     )
     def get(self, request, field_group):
         models = {
-            "damages_expected": (DamagesExpected, ("scenario_id", "protection_standard")),
+            "damages_expected": (DamagesExpected, ("scenario_id",)),
             "adaptation": (
                 AdaptationCostBenefit,
                 ("parameter_set_id", "hazard", "adaptation_name", "adaptation_protection_level"),
@@ -169,7 +168,6 @@ class ModelScenariosView(APIView):
         ]
         payload.sort(key=lambda row: (
             row["hazard"],
-            str(row.get("protection_standard", "")),
             row.get("adaptation_name", ""),
             row.get("adaptation_protection_level", 0),
             str(row["parameters"]),

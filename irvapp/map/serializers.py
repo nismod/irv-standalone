@@ -185,7 +185,6 @@ class AttributeLookupRequestSerializer(serializers.Serializer):
 class ExpectedDamagesDimensionsSerializer(serializers.Serializer):
     hazard = serializers.CharField(required=False)
     parameters = serializers.DictField(child=serializers.JSONField())
-    protection_standard = serializers.IntegerField()
     hazard_parameters = serializers.DictField(
         child=serializers.DictField(child=serializers.JSONField()),
         required=False,
@@ -193,6 +192,10 @@ class ExpectedDamagesDimensionsSerializer(serializers.Serializer):
     )
 
     def validate(self, attrs):
+        if "protection_standard" in self.initial_data:
+            raise serializers.ValidationError({
+                "protection_standard": "Specify protection_standard inside parameters, not as a result dimension.",
+            })
         selections = attrs.get("hazard_parameters")
         if selections is None:
             if "hazard" not in attrs:

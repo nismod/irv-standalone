@@ -53,10 +53,7 @@ def expected_damage_filter(dimensions, restricted_hazards):
     scenarios = HazardScenario.objects.filter(selection).exclude(hazard_id__in=restricted_hazards)
     if dimensions.get("hazard") not in (None, "all"):
         scenarios = scenarios.filter(hazard_id=dimensions["hazard"])
-    return Q(
-        scenario_id__in=list(scenarios.values_list("id", flat=True)),
-        protection_standard=dimensions["protection_standard"],
-    )
+    return Q(scenario_id__in=list(scenarios.values_list("id", flat=True)))
 
 
 class SortedFeaturesView(FieldGroupQueryParsingMixin, APIView):

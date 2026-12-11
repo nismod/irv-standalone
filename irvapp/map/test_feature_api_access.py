@@ -36,7 +36,7 @@ class FeatureAPIAccessTests(TestCase):
             self.features[name] = feature
             params = {"scenario": name}
             self.damages[name] = DamagesExpected.objects.create(
-                feature=feature, protection_standard=0, ead_mean=10,
+                feature=feature, ead_mean=10,
                 scenario=HazardScenario.for_values("flood", "damages_expected", params),
             )
             self.rp[name] = DamagesRp.objects.create(
@@ -73,7 +73,7 @@ class FeatureAPIAccessTests(TestCase):
         rows = self.client.get("/map/model-scenarios/damages_expected", {"layer": "restricted"}).json()
         self.assertEqual(rows, [])
         params = {"scenario": "restricted"}
-        dimensions = {"hazard": "flood", "parameters": params, "protection_standard": 0}
+        dimensions = {"hazard": "flood", "parameters": params}
         query = {"layer": "restricted", "field": "ead_mean", "dimensions": json.dumps(dimensions)}
         sorted_response = self.client.get("/map/features/sorted-by/damages_expected", query)
         self.assertEqual(sorted_response.json()["items"], [])
@@ -89,7 +89,7 @@ class FeatureAPIAccessTests(TestCase):
         hazard = Dataset.objects.create(id="secret", label="Secret", group="hazards")
         hazard.access_groups.add(Group.objects.create(name="hazard-other"))
         secret = DamagesExpected.objects.create(
-            feature=self.features['allowed'], protection_standard=0,
+            feature=self.features['allowed'],
             scenario=HazardScenario.for_values("secret", "damages_expected", {"scenario": "secret"}),
         )
         detail = self.client.get(f"/map/features/{self.features['allowed'].id}").json()
@@ -118,7 +118,7 @@ class FeatureAPIAccessTests(TestCase):
         presentation = self.features["unlinked"].layer.identity
         Hazard.objects.create(code="landslide", presentation=presentation)
         result = DamagesExpected.objects.create(
-            feature=self.features["allowed"], protection_standard=0,
+            feature=self.features["allowed"],
             scenario=HazardScenario.for_values("landslide", "damages_expected", {"scenario": "allowed"}),
         )
         result_only = self.damages["allowed"]
@@ -143,7 +143,7 @@ class FeatureAPIAccessTests(TestCase):
             label='Coast', quantity='depth', unit='m', stacking_order=0, display_order=0)
         params = {'scenario': 'coastal-only'}
         result = DamagesExpected.objects.create(
-            feature=self.features['allowed'], protection_standard=0, ead_mean=7,
+            feature=self.features['allowed'], ead_mean=7,
             scenario=HazardScenario.for_values('coastal', 'damages_expected', params),
         )
         adaptation = AdaptationCostBenefit.objects.create(
@@ -151,7 +151,7 @@ class FeatureAPIAccessTests(TestCase):
             adaptation_name='wall', adaptation_protection_level=1,
             parameter_set=ModelParameterSet.for_values('adaptation', params),
         )
-        dimensions = {'hazard': 'coastal', 'parameters': params, 'protection_standard': 0}
+        dimensions = {'hazard': 'coastal', 'parameters': params}
         query = {'layer': 'allowed', 'field': 'ead_mean', 'dimensions': json.dumps(dimensions)}
         self.assertEqual(self.client.get(f'/map/damages-expected/{result.id}').status_code, 404)
         self.assertEqual(self.client.get(f'/map/adaptation-cost-benefits/{adaptation.id}').status_code, 404)

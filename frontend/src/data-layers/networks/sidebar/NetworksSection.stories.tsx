@@ -257,7 +257,6 @@ const meta = {
               ? ['fluvial', 'coastal'].map((hazard) => ({
                   hazard,
                   parameters: { rcp: '4.5', epoch: 2050 },
-                  protection_standard: 0,
                 }))
               : [
                   {

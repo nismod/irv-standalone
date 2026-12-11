@@ -133,7 +133,7 @@ class SyntheticResultsTests(TestCase):
         with patch("map.management.commands.seed_synthetic_results.BATCH_SIZE", 7):
             self.seed()
         expected_counts = {
-            "damages_expected": 96,
+            "damages_expected": 48,
             "damages_rp": 72,
             "adaptation": 144,
         }
@@ -232,7 +232,6 @@ class SyntheticResultsTests(TestCase):
                 hazard=Hazard.objects.create(code="fluvial"), parameter_set=existing_parameters,
             ),
             feature=self.features[0],
-            protection_standard=0,
             ead_mean=777,
         )
         self.seed()
@@ -247,7 +246,6 @@ class SyntheticResultsTests(TestCase):
         additional = DamagesExpected.objects.create(
             scenario=HazardScenario.objects.get(hazard_id="fluvial", parameter_set=generated_parameters),
             feature=self.other_feature,
-            protection_standard=0,
             ead_mean=888,
         )
         self.seed("--clear")
@@ -348,7 +346,6 @@ class SyntheticResultsTests(TestCase):
         imported = DamagesExpected.objects.create(
             scenario=HazardScenario.for_values("fluvial", "damages_expected", {"GWL": 0.75}),
             feature=self.features[0],
-            protection_standard=0,
             ead_mean=777,
         )
         with patch(
@@ -360,7 +357,7 @@ class SyntheticResultsTests(TestCase):
             self.seed("--all-features")
         run = SyntheticDataRun.objects.get()
         expected = {
-            "damages_expected": 95,
+            "damages_expected": 47,
             "damages_rp": 72,
             "adaptation": 144,
         }
@@ -407,7 +404,7 @@ class SyntheticResultsTests(TestCase):
 
     def imported_results(self):
         dimensions = {
-            "damages_expected": {"protection_standard": 0, "ead_mean": 777},
+            "damages_expected": {"ead_mean": 777},
             "damages_rp": {"rp": 100, "damage_mean": 777},
             "adaptation": {
                 "adaptation_name": "Imported option",
@@ -440,7 +437,7 @@ class SyntheticResultsTests(TestCase):
             field = "hazard" if key == "adaptation" else "scenario__hazard_id"
             self.assertFalse(model.objects.filter(**{field: "cyclone"}).exists())
             self.assertFalse(model.objects.filter(feature=self.other_feature).exists())
-        self.assertEqual(DamagesExpected.objects.count(), 96)
+        self.assertEqual(DamagesExpected.objects.count(), 48)
         self.assertTrue(SyntheticDataRun.objects.get().config["replace"])
 
     def test_damage_only_reset_can_reseed_without_replacing_adaptation(self):
@@ -494,7 +491,6 @@ class SyntheticResultsTests(TestCase):
                             parameter_set__model_type="damages_expected", hazard_id="fluvial",
                         ).first(),
                         feature_id=2147483647,
-                        protection_standard=0,
                     )
                 except IntegrityError:
                     caught = True
@@ -525,11 +521,11 @@ class SyntheticResultsTests(TestCase):
             "/map/model-scenarios/damages_expected",
             {"layer": "roads", "hazard": "fluvial"},
         ).json()
-        self.assertEqual(len(rows), 4)
+        self.assertEqual([row["parameters"] for row in rows], [{"GWL": 0.75}, {"GWL": 2}])
         query = {
             "layer": "roads",
             "field": "ead_mean",
-            "dimensions": '{"hazard":"fluvial","parameters":{"GWL":0.75},"protection_standard":0}',
+            "dimensions": '{"hazard":"fluvial","parameters":{"GWL":0.75}}',
         }
 
         response = client.post(

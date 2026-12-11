@@ -32,9 +32,9 @@ class ModelScenarioTests(TestCase):
                 layer=layer, string_id=name, properties={}, geom=Point(0, 0, srid=4326),
             ))
 
-    def damage(self, feature, parameters, hazard="flood", protection=0, amount=10):
+    def damage(self, feature, parameters, hazard="flood", amount=10):
         return DamagesExpected.objects.create(
-            feature=feature, protection_standard=protection,
+            feature=feature,
             scenario=HazardScenario.for_values(hazard, "damages_expected", parameters),
             ead_mean=amount,
         )
@@ -53,20 +53,20 @@ class ModelScenarioTests(TestCase):
         response = self.client.get("/map/model-scenarios/damages_expected", {"sector": "transport"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [{
-            "hazard": "flood", "parameters": parameters, "protection_standard": 0,
+            "hazard": "flood", "parameters": parameters,
         }])
         response = self.client.get("/map/model-scenarios/damages_expected", {"layer": ["roads", "power"]})
         self.assertEqual(len(response.json()), 2)
         self.assertEqual(self.client.get("/map/model-scenarios/damages_expected", {"layer": "missing"}).json(), [])
 
-    def test_preserves_hazard_and_protection_combinations(self):
-        self.damage(self.features[0], {"rcp": "4.5", "epoch": 2050}, protection=0)
-        self.damage(self.features[0], {"rcp": "4.5", "epoch": 2050}, protection=100)
+    def test_preserves_hazard_and_parameter_combinations(self):
+        self.damage(self.features[0], {"rcp": "4.5", "epoch": 2050})
+        self.damage(self.features[0], {"rcp": "8.5", "epoch": 2050})
         self.damage(self.features[0], {"gwl": 2}, hazard="heat")
         rows = self.client.get("/map/model-scenarios/damages_expected").json()
         self.assertEqual(len(rows), 3)
         rows = self.client.get("/map/model-scenarios/damages_expected", {"hazard": "flood"}).json()
-        self.assertEqual({row["protection_standard"] for row in rows}, {0, 100})
+        self.assertEqual({row["parameters"]["rcp"] for row in rows}, {"4.5", "8.5"})
 
     def test_groups_combinations_before_checking_the_feature_scope(self):
         self.damage(self.features[0], {"gwl": 2})
@@ -124,7 +124,7 @@ class ModelScenarioTests(TestCase):
             self.assertEqual({row["hazard"] for row in response.json()}, hazards)
             query = {
                 "layer": "roads", "field": "ead_mean",
-                "dimensions": json.dumps({"hazard": "all", "parameters": parameters, "protection_standard": 0}),
+                "dimensions": json.dumps({"hazard": "all", "parameters": parameters}),
             }
             response = self.client.post(
                 "/map/attributes/damages_expected?" + urlencode(query),
@@ -180,15 +180,13 @@ class ModelScenarioTests(TestCase):
         self.damage(road, {"GWL": 2}, hazard="fluvial", amount=10)
         self.damage(road, {"GWL": 2}, hazard="pluvial", amount=5)
         self.damage(power, {"GWL": 2}, hazard="fluvial", amount=7)
-        # These rows must not be counted: other scenarios, protection standards,
-        # schemas, and hazards outside the selected combination.
+        # Exclude other scenarios, schemas, and hazards outside the selection.
         self.damage(road, {"SLR": 0}, hazard="coastal", amount=1000)
         self.damage(road, {"GWL": 3}, hazard="fluvial", amount=1000)
         self.damage(road, {"GWL": 2, "SLR": 20}, hazard="fluvial", amount=1000)
-        self.damage(road, {"GWL": 2}, hazard="fluvial", protection=100, amount=1000)
         self.damage(road, {"GWL": 2}, hazard="wind", amount=1000)
         dimensions = {
-            "hazard": "all", "parameters": {"SLR": 20, "GWL": 2}, "protection_standard": 0,
+            "hazard": "all", "parameters": {"SLR": 20, "GWL": 2},
             "hazard_parameters": {"coastal": {"SLR": 20}, "fluvial": {"GWL": 2}, "pluvial": {"GWL": 2}},
         }
 
@@ -207,11 +205,11 @@ class ModelScenarioTests(TestCase):
 
         check(115)
         check(15, {
-            "parameters": {"GWL": 2}, "protection_standard": 0,
+            "parameters": {"GWL": 2},
             "hazard_parameters": {"fluvial": {"GWL": 2}, "pluvial": {"GWL": 2}},
         })
         check(110, {
-            "parameters": {"SLR": 20, "GWL": 2}, "protection_standard": 0,
+            "parameters": {"SLR": 20, "GWL": 2},
             "hazard_parameters": {"coastal": {"SLR": 20}, "fluvial": {"GWL": 2}},
         })
         Dataset.objects.create(
@@ -222,7 +220,7 @@ class ModelScenarioTests(TestCase):
 
     def test_all_hazard_parameter_mapping_must_match_the_combined_controls(self):
         self.damage(self.features[0], {"GWL": 2})
-        base = {"hazard": "all", "parameters": {"GWL": 2}, "protection_standard": 0}
+        base = {"hazard": "all", "parameters": {"GWL": 2}}
         for extra in (
             {"hazard": None},
             {"hazard_parameters": {}},
@@ -241,10 +239,59 @@ class ModelScenarioTests(TestCase):
                 self.assertEqual(self.client.get("/map/features/sorted-by/damages_expected", query).status_code, 400)
 
         # Omitting hazard is valid only when the contributing hazards are explicit.
-        query["dimensions"] = json.dumps({"parameters": {"GWL": 2}, "protection_standard": 0})
+        query["dimensions"] = json.dumps({"parameters": {"GWL": 2}})
         response = self.client.post(
             "/map/attributes/damages_expected?" + urlencode(query),
             {"ids": [self.features[0].pk]}, format="json",
         )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.client.get("/map/features/sorted-by/damages_expected", query).status_code, 400)
+
+    def test_rejects_protection_standard_as_a_result_dimension(self):
+        feature = self.features[0]
+        parameters = {"GWL": 2}
+        self.damage(feature, parameters)
+        for standard in (0, 100, None, "0"):
+            with self.subTest(standard=standard):
+                query = {"layer": "roads", "field": "ead_mean", "dimensions": json.dumps({
+                    "hazard": "flood", "parameters": parameters, "protection_standard": standard,
+                })}
+                response = self.client.post(
+                    "/map/attributes/damages_expected?" + urlencode(query),
+                    {"ids": [feature.pk]}, format="json",
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("protection_standard", response.json())
+                sorted_response = self.client.get("/map/features/sorted-by/damages_expected", query)
+                self.assertEqual(sorted_response.status_code, 400)
+                self.assertIn("protection_standard", sorted_response.json())
+
+    def test_protection_standard_is_an_ordinary_model_parameter(self):
+        feature = self.features[0]
+        scenarios = [
+            ({"rcp": "4.5", "epoch": 2050, "protection_standard": standard}, amount)
+            for standard, amount in ((0, 10), (100, 3))
+        ]
+        for parameters, amount in scenarios:
+            self.damage(feature, parameters, amount=amount)
+
+        catalogue = self.client.get("/map/model-scenarios/damages_expected", {"layer": "roads"})
+        self.assertEqual(catalogue.status_code, 200)
+        self.assertCountEqual(catalogue.json(), [
+            {"hazard": "flood", "parameters": parameters} for parameters, _ in scenarios
+        ])
+
+        for parameters, amount in scenarios:
+            with self.subTest(parameters=parameters):
+                query = {"layer": "roads", "field": "ead_mean", "dimensions": json.dumps({
+                    "hazard": "flood", "parameters": parameters,
+                })}
+                response = self.client.post(
+                    "/map/attributes/damages_expected?" + urlencode(query),
+                    {"ids": [feature.pk]}, format="json",
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()[str(feature.pk)], amount)
+                sorted_response = self.client.get("/map/features/sorted-by/damages_expected", query)
+                self.assertEqual(sorted_response.status_code, 200)
+                self.assertEqual(sorted_response.json()["items"][0]["value"], amount)
