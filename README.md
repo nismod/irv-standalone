@@ -137,6 +137,15 @@ It accepts layer and asset filters, an optional hazard, and for adaptation an
 optional `protector_id`. See [ADR 0003](adr/0003-model-scenario-selection.md)
 for scenario combination and multi-hazard request behavior.
 
+Migration `map.0037` backfills hazard scenarios for existing damage rows and
+builds their new keys. Pause app and ETL writers during the upgrade. For a
+development database with confirmed disposable damage fixtures, save the seed
+options and run `TRUNCATE damages_expected, damages_rp CONTINUE IDENTITY`
+before migrating. After the upgrade, rerun the seed with those options and a
+fresh run name. Omit `--replace` so existing adaptation results and their run
+ownership are preserved. See [ADR 0005](adr/0005-domain-layers-and-hazard-scenarios.md)
+for the domain layer and hazard scenario decisions.
+
 The first time that you run the Django app, the backend database will be empty.
 The next step runs `pg_restore` to load data to the database from a backup.
 This runs `pg_restore` on the host against the database running in

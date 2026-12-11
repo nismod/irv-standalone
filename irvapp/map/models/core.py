@@ -82,6 +82,26 @@ class LayerIdentity(models.Model):
             raise ValidationError({"kind": "Cannot change the type while a layer is attached."})
 
 
+class Hazard(models.Model):
+    code = models.CharField(primary_key=True)
+    presentation = models.OneToOneField(
+        LayerIdentity, models.SET_NULL, null=True, blank=True, related_name="hazard",
+    )
+
+    def __str__(self):
+        return self.code
+
+
+class ExposureLayer(models.Model):
+    code = models.CharField(primary_key=True)
+    presentation = models.OneToOneField(
+        LayerIdentity, models.SET_NULL, null=True, blank=True, related_name="exposure_layer",
+    )
+
+    def __str__(self):
+        return self.code
+
+
 class IdentityLayer(models.Model):
     identity = models.OneToOneField(
         LayerIdentity, models.PROTECT, primary_key=True, related_name="%(class)s",

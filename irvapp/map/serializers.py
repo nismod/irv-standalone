@@ -17,10 +17,10 @@ from .models import (
 )
 
 
-def with_model_parameters(queryset):
-    return queryset.select_related("parameter_set").prefetch_related(
+def with_model_parameters(queryset, relation="parameter_set"):
+    return queryset.select_related(relation).prefetch_related(
         Prefetch(
-            "parameter_set__parameters",
+            f"{relation}__parameters",
             queryset=ModelParameter.objects.order_by("name"),
             to_attr="prefetched_parameters",
         )
@@ -40,30 +40,26 @@ class AdaptationCostBenefitSerializer(serializers.ModelSerializer):
         exclude = ["parameter_set", "pk"]
 
 
-class DamagesExpectedSerializer(serializers.ModelSerializer):
+class DamageResultSerializer(serializers.ModelSerializer):
     id = serializers.IntegerField(read_only=True)
+    hazard = serializers.CharField(source="scenario.hazard_id", read_only=True)
     parameters = serializers.SerializerMethodField()
 
     @extend_schema_field(serializers.DictField(child=serializers.JSONField()))
     def get_parameters(self, instance):
-        return instance.parameter_set.values
+        return instance.scenario.parameter_set.values
 
+
+class DamagesExpectedSerializer(DamageResultSerializer):
     class Meta:
         model = DamagesExpected
-        exclude = ["parameter_set", "pk"]
+        exclude = ["scenario", "pk"]
 
 
-class DamagesRpSerializer(serializers.ModelSerializer):
-    id = serializers.IntegerField(read_only=True)
-    parameters = serializers.SerializerMethodField()
-
-    @extend_schema_field(serializers.DictField(child=serializers.JSONField()))
-    def get_parameters(self, instance):
-        return instance.parameter_set.values
-
+class DamagesRpSerializer(DamageResultSerializer):
     class Meta:
         model = DamagesRp
-        exclude = ["parameter_set", "pk"]
+        exclude = ["scenario", "pk"]
 
 
 class DatasetSerializer(serializers.ModelSerializer):

@@ -16,6 +16,7 @@ from map.models import (
     Dataset,
     Feature,
     FeatureLayer,
+    HazardScenario,
     ModelParameterSet,
 )
 from map.model_parameters import canonical_parameter_key
@@ -99,33 +100,36 @@ class AttributeLookupViewTests(TestCase):
             with self.subTest(model=model.__name__):
                 values = {
                     "feature": self.feature_1,
-                    "parameter_set": make_parameter_set(model._meta.db_table, gwl=2),
                     **dimensions,
                 }
-                result = model.objects.create(hazard="flood", **values)
+                if model is AdaptationCostBenefit:
+                    parameter_set = make_parameter_set("adaptation", gwl=2)
+                    flood = {"hazard": "flood", "parameter_set": parameter_set}
+                    storm = {"hazard": "storm", "parameter_set": parameter_set}
+                else:
+                    flood = {"scenario": HazardScenario.for_values("flood", model._meta.db_table, {"gwl": 2})}
+                    storm = {"scenario": HazardScenario.for_values("storm", model._meta.db_table, {"gwl": 2})}
+                result = model.objects.create(**flood, **values)
                 self.assertIsNotNone(result.id)
                 with self.assertRaises(IntegrityError), transaction.atomic():
-                    model.objects.create(id=result.id, hazard="storm", **values)
+                    model.objects.create(id=result.id, **storm, **values)
 
     def test_damages_expected_lookup_with_hazard_all_aggregates(self):
         DamagesExpected.objects.create(
-            parameter_set=make_parameter_set("damages_expected", rcp='8.5', epoch=2050),
+            scenario=HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_1,
-            hazard="flood",
             protection_standard=100,
             ead_mean=10.0,
         )
         DamagesExpected.objects.create(
-            parameter_set=make_parameter_set("damages_expected", rcp='8.5', epoch=2050),
+            scenario=HazardScenario.for_values("storm", "damages_expected", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_1,
-            hazard="storm",
             protection_standard=100,
             ead_mean=5.0,
         )
         DamagesExpected.objects.create(
-            parameter_set=make_parameter_set("damages_expected", rcp='8.5', epoch=2050),
+            scenario=HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_2,
-            hazard="flood",
             protection_standard=100,
             ead_mean=7.0,
         )
@@ -155,9 +159,8 @@ class AttributeLookupViewTests(TestCase):
 
     def test_damages_expected_lookup_accepts_list_body(self):
         DamagesExpected.objects.create(
-            parameter_set=make_parameter_set("damages_expected", rcp='8.5', epoch=2050),
+            scenario=HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_1,
-            hazard="flood",
             protection_standard=100,
             ead_mean=10.0,
         )
@@ -186,10 +189,7 @@ class AttributeLookupViewTests(TestCase):
     def test_damages_expected_lookup_accepts_gwl_and_slr_parameters(self):
         DamagesExpected.objects.create(
             feature=self.feature_1,
-            hazard="flood",
-            parameter_set=make_parameter_set(
-                "damages_expected", gwl=2.0, slr=0.5
-            ),
+            scenario=HazardScenario.for_values("flood", "damages_expected", {"gwl": 2.0, "slr": 0.5}),
             protection_standard=100,
             ead_mean=12.0,
         )
@@ -478,23 +478,20 @@ class FeatureRouteTests(TestCase):
 
     def test_sorted_features_returns_fastapi_style_page(self):
         DamagesExpected.objects.create(
-            parameter_set=make_parameter_set("damages_expected", rcp='8.5', epoch=2050),
+            scenario=HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_1,
-            hazard="flood",
             protection_standard=100,
             ead_mean=10.0,
         )
         DamagesExpected.objects.create(
-            parameter_set=make_parameter_set("damages_expected", rcp='8.5', epoch=2050),
+            scenario=HazardScenario.for_values("storm", "damages_expected", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_1,
-            hazard="storm",
             protection_standard=100,
             ead_mean=5.0,
         )
         DamagesExpected.objects.create(
-            parameter_set=make_parameter_set("damages_expected", rcp='8.5', epoch=2050),
+            scenario=HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_2,
-            hazard="flood",
             protection_standard=100,
             ead_mean=7.0,
         )
@@ -561,16 +558,14 @@ class FeatureRouteTests(TestCase):
             avoided_eael_mean=15.0,
         )
         DamagesExpected.objects.create(
-            parameter_set=make_parameter_set("damages_expected", rcp='8.5', epoch=2050),
+            scenario=HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_1,
-            hazard="flood",
             protection_standard=100,
             ead_mean=10.0,
         )
         DamagesRp.objects.create(
-            parameter_set=make_parameter_set("damages_rp", rcp='8.5', epoch=2050),
+            scenario=HazardScenario.for_values("flood", "damages_rp", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_1,
-            hazard="flood",
             rp=100,
             damage_mean=2.5,
         )

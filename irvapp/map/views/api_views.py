@@ -28,6 +28,7 @@ from map.models import (
     Feature,
     AdaptationCostBenefit,
     DamagesExpected,
+    HazardScenario,
 )
 from .pagination import FastAPIPagination
 from .mixins import FieldGroupQueryParsingMixin
@@ -40,16 +41,22 @@ def parameter_filter(model_type, parameters):
     }
 
 
-def expected_damage_filter(dimensions):
+def expected_damage_filter(dimensions, restricted_hazards):
     """Match exactly one selected scenario per hazard before summing results."""
     selections = dimensions.get("hazard_parameters")
     if selections is None:
-        scenarios = Q(**parameter_filter("damages_expected", dimensions["parameters"]))
+        selection = Q(**parameter_filter("damages_expected", dimensions["parameters"]))
     else:
-        scenarios = Q(pk__in=[])
+        selection = Q(pk__in=[])
         for hazard, parameters in selections.items():
-            scenarios |= Q(hazard=hazard, **parameter_filter("damages_expected", parameters))
-    return scenarios & Q(protection_standard=dimensions["protection_standard"])
+            selection |= Q(hazard_id=hazard, **parameter_filter("damages_expected", parameters))
+    scenarios = HazardScenario.objects.filter(selection).exclude(hazard_id__in=restricted_hazards)
+    if dimensions.get("hazard") not in (None, "all"):
+        scenarios = scenarios.filter(hazard_id=dimensions["hazard"])
+    return Q(
+        scenario_id__in=list(scenarios.values_list("id", flat=True)),
+        protection_standard=dimensions["protection_standard"],
+    )
 
 
 class SortedFeaturesView(FieldGroupQueryParsingMixin, APIView):
@@ -221,13 +228,12 @@ class SortedFeaturesView(FieldGroupQueryParsingMixin, APIView):
         try:
             if field_group == "damages_expected":
                 query = DamagesExpected.objects.filter(
-                    expected_damage_filter(dimensions),
+                    expected_damage_filter(dimensions, restricted_hazards),
                     **base_filters,
-                ).exclude(hazard__in=restricted_hazards).annotate(
+                ).annotate(
                     bbox_wkt=AsWKT(Envelope("feature__geom")),
                 )
                 if dimensions.get("hazard") not in (None, "all"):
-                    query = query.filter(hazard=dimensions["hazard"])
                     query = query.annotate(value=F(field))
                 else:
                     query = query.values(
@@ -510,12 +516,11 @@ class AttributeLookupView(FieldGroupQueryParsingMixin, APIView):
 
         if field_group == "damages_expected":
             query = DamagesExpected.objects.filter(
-                expected_damage_filter(dimensions),
+                expected_damage_filter(dimensions, restricted_hazards),
                 feature_id__in=base_feature_ids,
-            ).exclude(hazard__in=restricted_hazards)
+            )
 
             if dimensions.get("hazard") not in (None, "all"):
-                query = query.filter(hazard=dimensions["hazard"])
                 try:
                     lookup = dict(query.values_list("feature_id", field))
                 except FieldError:

@@ -6,6 +6,8 @@ from tree_queries.admin import TreeAdmin
 from .models import (
     FeatureLayer,
     Feature,
+    ExposureLayer,
+    Hazard,
     InfrastructureTree,
     MapConfig,
     Dataset,
@@ -144,6 +146,17 @@ class LayerIdentityAdmin(admin.ModelAdmin):
     search_fields = ["id"]
     autocomplete_fields = ["dataset"]
     list_select_related = ("dataset",)
+
+
+@admin.register(Hazard, ExposureLayer)
+class DomainLayerAdmin(admin.ModelAdmin):
+    list_display = ("code", "presentation")
+    search_fields = ("code", "presentation__id")
+    autocomplete_fields = ("presentation",)
+    list_select_related = ("presentation",)
+
+    def get_readonly_fields(self, request, obj=None):
+        return ("code",) if obj is not None else ()
 
 
 @admin.register(FeatureLayerStyle)

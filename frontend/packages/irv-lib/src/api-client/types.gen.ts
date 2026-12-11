@@ -66,10 +66,10 @@ export type CurrentUser = {
 
 export type DamagesExpected = {
     readonly id: number;
+    readonly hazard: string;
     readonly parameters: {
         [key: string]: unknown;
     };
-    hazard: string;
     protection_standard: number;
     ead_amin?: number | null;
     ead_mean?: number | null;
@@ -82,10 +82,10 @@ export type DamagesExpected = {
 
 export type DamagesRp = {
     readonly id: number;
+    readonly hazard: string;
     readonly parameters: {
         [key: string]: unknown;
     };
-    hazard: string;
     rp: number;
     exposure?: number | null;
     damage_amin?: number | null;
@@ -409,7 +409,6 @@ export type CurrentUserWritable = {
 };
 
 export type DamagesExpectedWritable = {
-    hazard: string;
     protection_standard: number;
     ead_amin?: number | null;
     ead_mean?: number | null;
@@ -421,7 +420,6 @@ export type DamagesExpectedWritable = {
 };
 
 export type DamagesRpWritable = {
-    hazard: string;
     rp: number;
     exposure?: number | null;
     damage_amin?: number | null;

@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from map.permissions import accessible_feature_layers, inaccessible_hazard_ids
 
 from map.models import (
-    AdaptationCostBenefit, DamagesExpected, Feature, ModelParameter, ModelParameterSet,
+    AdaptationCostBenefit, DamagesExpected, Feature, HazardScenario, ModelParameter, ModelParameterSet,
 )
 
 
@@ -20,7 +20,7 @@ class ModelScenarioSerializer(serializers.Serializer):
     adaptation_protection_level = serializers.FloatField(required=False)
 
 
-def scenario_combinations(model, dimensions, parameter_set_ids):
+def scenario_combinations(model, names, scenario_ids):
     """Seek the next distinct index prefix without walking duplicate results.
 
     The scenario indexes put these columns before feature_id. Each recursive
@@ -28,12 +28,12 @@ def scenario_combinations(model, dimensions, parameter_set_ids):
     discovery proportional to the number of scenarios, not feature results.
     All SQL identifiers come from model fields, never request values.
     """
-    if not parameter_set_ids:
+    if not scenario_ids:
         return []
     connection = connections[model.objects.db]
     quote = connection.ops.quote_name
-    names = ("parameter_set_id", "hazard", *dimensions)
-    columns = ", ".join(quote(model._meta.get_field(name).column) for name in names)
+    index_columns = [quote(model._meta.get_field(name).column) for name in names]
+    columns = ", ".join(index_columns)
     previous = ", ".join(f"previous.{quote(name)}" for name in names)
     following = ", ".join(f"following.{quote(name)}" for name in names)
     table = quote(model._meta.db_table)
@@ -48,10 +48,10 @@ def scenario_combinations(model, dimensions, parameter_set_ids):
                 ORDER BY {columns} LIMIT 1
             ) AS following
         )
-        SELECT {columns} FROM scenario_keys WHERE parameter_set_id = ANY(%s)
+        SELECT {columns} FROM scenario_keys WHERE {index_columns[0]} = ANY(%s)
     """
     with connection.cursor() as cursor:
-        cursor.execute(sql, [parameter_set_ids])
+        cursor.execute(sql, [scenario_ids])
         return [dict(zip(names, row)) for row in cursor.fetchall()]
 
 
@@ -72,24 +72,41 @@ class ModelScenariosView(APIView):
     )
     def get(self, request, field_group):
         models = {
-            "damages_expected": (DamagesExpected, ("protection_standard",)),
+            "damages_expected": (DamagesExpected, ("scenario_id", "protection_standard")),
             "adaptation": (
                 AdaptationCostBenefit,
-                ("adaptation_name", "adaptation_protection_level"),
+                ("parameter_set_id", "hazard", "adaptation_name", "adaptation_protection_level"),
             ),
         }
         if field_group not in models:
             return Response({"field_group": ["Invalid field group."]}, status=400)
-        model, dimensions = models[field_group]
-        # Resolve the small parameter-set table first. A join against its
+        model, index_fields = models[field_group]
+        hazard = request.query_params.get("hazard")
+        restricted = inaccessible_hazard_ids(request.user)
+        # Resolve the small scenario or parameter-set table first. A join against its
         # model_type statistics can make PostgreSQL severely underestimate the
         # result count after a backfill and choose millions of feature lookups.
-        parameter_set_ids = list(ModelParameterSet.objects.filter(
-            model_type=field_group,
-        ).values_list("id", flat=True))
-        results = model.objects.filter(parameter_set_id__in=parameter_set_ids)
+        damage_scenarios = {}
+        if field_group == "damages_expected":
+            scenarios = HazardScenario.objects.filter(parameter_set__model_type=field_group).exclude(
+                hazard_id__in=restricted,
+            )
+            if hazard is not None and hazard != "all":
+                scenarios = scenarios.filter(hazard_id=hazard)
+            damage_scenarios = {
+                scenario_id: (hazard_code, parameter_set_id)
+                for scenario_id, hazard_code, parameter_set_id in scenarios.values_list(
+                    "id", "hazard_id", "parameter_set_id",
+                )
+            }
+            scenario_ids = list(damage_scenarios)
+        else:
+            scenario_ids = list(ModelParameterSet.objects.filter(
+                model_type=field_group,
+            ).values_list("id", flat=True))
+
         permitted_layers = accessible_feature_layers(request.user)
-        scoped_results = results.filter(feature__layer__in=permitted_layers)
+        scoped_results = model.objects.filter(feature__layer__in=permitted_layers)
         layers = request.query_params.getlist("layer")
         layer_filters = {}
         if layers:
@@ -100,10 +117,6 @@ class ModelScenariosView(APIView):
             if value is not None:
                 scoped_results = scoped_results.filter(**{f"feature__layer__{name}": value})
                 layer_filters[name] = value
-        hazard = request.query_params.get("hazard")
-        if hazard is not None and hazard != "all":
-            results = results.filter(hazard=hazard)
-            scoped_results = scoped_results.filter(hazard=hazard)
         protector_id = request.query_params.get("protector_id")
         if protector_id is not None:
             if field_group != "adaptation":
@@ -114,11 +127,11 @@ class ModelScenariosView(APIView):
                 return Response({"protector_id": exc.detail}, status=status.HTTP_400_BAD_REQUEST)
             scoped_results = scoped_results.filter(protector_feature_id=protector_id)
 
-        candidates = scenario_combinations(model, dimensions, parameter_set_ids)
-        restricted = inaccessible_hazard_ids(request.user)
-        candidates = [row for row in candidates if row["hazard"] not in restricted]
-        if hazard is not None and hazard != "all":
-            candidates = [row for row in candidates if row["hazard"] == hazard]
+        candidates = scenario_combinations(model, index_fields, scenario_ids)
+        if field_group == "adaptation":
+            candidates = [row for row in candidates if row["hazard"] not in restricted]
+            if hazard is not None and hazard != "all":
+                candidates = [row for row in candidates if row["hazard"] == hazard]
         if layer_filters:
             features = Feature.objects.filter(layer_id=OuterRef("pk"))
             bounds = list(permitted_layers.filter(**layer_filters).annotate(
@@ -141,6 +154,9 @@ class ModelScenariosView(APIView):
                 return scoped_results.filter(**row).exists()
 
         rows = [row for row in candidates if available(row)]
+        if field_group == "damages_expected":
+            for row in rows:
+                row["hazard"], row["parameter_set_id"] = damage_scenarios[row.pop("scenario_id")]
         parameter_sets = ModelParameterSet.objects.filter(
             pk__in={row["parameter_set_id"] for row in rows},
         ).prefetch_related(Prefetch(

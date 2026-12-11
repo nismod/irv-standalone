@@ -6,7 +6,7 @@ from django.db import connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 
-from map.models import DamagesExpected, ModelParameterSet
+from map.models import ModelParameterSet
 
 
 def make_parameter_set(model_type, **values):
@@ -62,6 +62,7 @@ class ParameterKeyMigrationTests(TransactionTestCase):
         target = [("map", "0034_feature_layer_style_permissions")]
         executor.migrate(target)
         self.migration_apps = executor.loader.project_state(target).apps
+        self.damages_expected = self.migration_apps.get_model("map", "DamagesExpected")
         layer = FeatureLayer.objects.create(
             layer_name="roads", sector="transport", subsector="road", asset_type="edge"
         )
@@ -75,22 +76,22 @@ class ParameterKeyMigrationTests(TransactionTestCase):
         )
         legacy.parameters.create(name="gwl", value=2.0)
         retained = make_parameter_set("damages_expected", gwl=2)
-        result = DamagesExpected.objects.create(
-            feature=self.feature_1, parameter_set=legacy,
+        result = self.damages_expected.objects.create(
+            feature_id=self.feature_1.pk, parameter_set_id=legacy.pk,
             hazard="flood", protection_standard=0, ead_mean=10,
         )
-        DamagesExpected.objects.create(
-            feature=self.feature_1, parameter_set=retained,
+        self.damages_expected.objects.create(
+            feature_id=self.feature_1.pk, parameter_set_id=retained.pk,
             hazard="storm", protection_standard=0, ead_mean=20,
         )
         migration = import_module("map.migrations.0020_normalize_parameter_keys")
         migration.normalize_parameter_keys(self.migration_apps, SimpleNamespace(connection=connection))
         # Reassignment changes the composite primary key; the public ID stays stable.
-        result = DamagesExpected.objects.get(id=result.id)
+        result = self.damages_expected.objects.get(id=result.id)
         self.assertEqual(result.parameter_set_id, retained.pk)
         self.assertEqual(result.ead_mean, 10)
         self.assertFalse(ModelParameterSet.objects.filter(pk=legacy.pk).exists())
-        self.assertEqual(DamagesExpected.objects.count(), 2)
+        self.assertEqual(self.damages_expected.objects.count(), 2)
 
     def test_parameter_key_migration_normalizes_a_single_legacy_set(self):
         legacy = ModelParameterSet.objects.create(
@@ -108,8 +109,8 @@ class ParameterKeyMigrationTests(TransactionTestCase):
         legacy.parameters.create(name="gwl", value=2.0)
         retained = make_parameter_set("damages_expected", gwl=2)
         for parameter_set, damage in ((legacy, 10), (retained, 20)):
-            DamagesExpected.objects.create(
-                feature=self.feature_1, parameter_set=parameter_set,
+            self.damages_expected.objects.create(
+                feature_id=self.feature_1.pk, parameter_set_id=parameter_set.pk,
                 hazard="flood", protection_standard=0, ead_mean=damage,
             )
         migration = import_module("map.migrations.0020_normalize_parameter_keys")
@@ -117,7 +118,7 @@ class ParameterKeyMigrationTests(TransactionTestCase):
             migration.normalize_parameter_keys(self.migration_apps, SimpleNamespace(connection=connection))
         self.assertEqual(ModelParameterSet.objects.count(), 2)
         self.assertEqual(
-            list(DamagesExpected.objects.order_by("ead_mean").values_list("ead_mean", flat=True)),
+            list(self.damages_expected.objects.order_by("ead_mean").values_list("ead_mean", flat=True)),
             [10, 20],
         )
 

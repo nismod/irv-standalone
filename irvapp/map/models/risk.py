@@ -3,7 +3,7 @@ from django.db.models import BigIntegerField, Func
 
 from map.model_parameters import canonical_parameter_key
 
-from .core import Feature
+from .core import Feature, Hazard
 
 
 class SequenceNextValue(Func):
@@ -87,6 +87,23 @@ class ModelParameter(models.Model):
         ]
 
 
+class HazardScenario(models.Model):
+    hazard = models.ForeignKey(Hazard, models.PROTECT, related_name="scenarios")
+    parameter_set = models.ForeignKey(ModelParameterSet, models.CASCADE, related_name="hazard_scenarios")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["hazard", "parameter_set"], name="unique_hazard_scenario"),
+        ]
+
+    @classmethod
+    def for_values(cls, hazard_code, model_type, values):
+        hazard, _ = Hazard.objects.get_or_create(code=hazard_code)
+        parameter_set = ModelParameterSet.for_values(model_type, values)
+        scenario, _ = cls.objects.get_or_create(hazard=hazard, parameter_set=parameter_set)
+        return scenario
+
+
 class AdaptationCostBenefit(models.Model):
     pk = models.CompositePrimaryKey(
         "parameter_set_id",
@@ -126,12 +143,7 @@ class AdaptationCostBenefit(models.Model):
 
 
 class DamagesExpected(models.Model):
-    pk = models.CompositePrimaryKey(
-        "parameter_set_id",
-        "feature_id",
-        "hazard",
-        "protection_standard",
-    )
+    pk = models.CompositePrimaryKey("scenario_id", "feature_id", "protection_standard")
     id = models.BigIntegerField(
         editable=False,
         null=True,
@@ -139,10 +151,7 @@ class DamagesExpected(models.Model):
         db_default=SequenceNextValue("damages_expected_id_seq"),
     )
     feature = models.ForeignKey(Feature, models.CASCADE)
-    hazard = models.CharField(max_length=8)
-    parameter_set = models.ForeignKey(
-        ModelParameterSet, models.PROTECT, db_index=False
-    )
+    scenario = models.ForeignKey(HazardScenario, models.PROTECT, db_index=False)
     protection_standard = models.IntegerField()
     ead_amin = models.FloatField(blank=True, null=True)
     ead_mean = models.FloatField(blank=True, null=True)
@@ -154,18 +163,13 @@ class DamagesExpected(models.Model):
     class Meta:
         db_table = "damages_expected"
         indexes = [models.Index(
-            fields=["parameter_set", "hazard", "protection_standard", "feature"],
-            name="damages_expected_scenario_idx",
+            fields=["scenario", "protection_standard", "feature"],
+            name="damage_expected_scenario_idx",
         )]
 
 
 class DamagesRp(models.Model):
-    pk = models.CompositePrimaryKey(
-        "parameter_set_id",
-        "feature_id",
-        "hazard",
-        "rp",
-    )
+    pk = models.CompositePrimaryKey("scenario_id", "feature_id", "rp")
     id = models.BigIntegerField(
         editable=False,
         null=True,
@@ -173,10 +177,7 @@ class DamagesRp(models.Model):
         db_default=SequenceNextValue("damages_rp_id_seq"),
     )
     feature = models.ForeignKey(Feature, models.CASCADE)
-    hazard = models.CharField(max_length=8)
-    parameter_set = models.ForeignKey(
-        ModelParameterSet, models.PROTECT, db_index=False
-    )
+    scenario = models.ForeignKey(HazardScenario, models.PROTECT, db_index=False)
     rp = models.IntegerField()
     exposure = models.FloatField(blank=True, null=True)
     damage_amin = models.FloatField(blank=True, null=True)

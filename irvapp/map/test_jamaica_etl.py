@@ -8,7 +8,7 @@ from unittest import skipUnless
 from django.contrib.gis.geos import Point
 from django.test import TestCase
 
-from map.models import AdaptationCostBenefit, DamagesExpected, DamagesRp, Feature, FeatureLayer
+from map.models import AdaptationCostBenefit, DamagesExpected, DamagesRp, Feature, FeatureLayer, HazardScenario
 
 ETL_SCRIPTS = Path(__file__).resolve().parents[2] / 'etl' / 'scripts'
 sys.path.insert(0, str(ETL_SCRIPTS))
@@ -35,12 +35,12 @@ class JamaicaETLTests(TestCase):
         from damages_exp_to_db import yield_expected_damages
         from result_import import import_results
         fields = ['ead_amin', 'ead_mean', 'ead_amax', 'eael_amin', 'eael_mean', 'eael_amax']
-        keys = ['parameter_set', 'feature', 'hazard', 'protection_standard']
+        keys = ['scenario', 'feature', 'protection_standard']
         path = self.parquet('expected.parquet', {'uid': [10], 'hazard': ['fluvial'], 'rcp': ['4.5'], 'epoch': [2050], 'EAD_undefended_mean': [7.0]})
         import_results(DamagesExpected, 'damages_expected', keys, fields, yield_expected_damages(path))
         import_results(DamagesExpected, 'damages_expected', keys, fields, yield_expected_damages(path))
         row = DamagesExpected.objects.get()
-        self.assertEqual(row.parameter_set.values, {'rcp': '4.5', 'epoch': 2050})
+        self.assertEqual(row.scenario.parameter_set.values, {'rcp': '4.5', 'epoch': 2050})
         self.assertEqual(row.ead_mean, 7)
         with self.assertRaisesRegex(ValueError, 'Duplicate'):
             import_results(DamagesExpected, 'damages_expected', keys, fields,
@@ -51,7 +51,7 @@ class JamaicaETLTests(TestCase):
         from map.models import ModelParameterSet
         from result_import import import_results
 
-        keys = ['parameter_set', 'feature', 'hazard', 'rp']
+        keys = ['scenario', 'feature', 'rp']
         fields = ['exposure', 'damage_amin', 'damage_mean', 'damage_amax',
                   'loss_amin', 'loss_mean', 'loss_amax']
         params = {'rcp': '8.5', 'epoch': 2080}
@@ -73,7 +73,7 @@ class JamaicaETLTests(TestCase):
         exposure = self.parquet('exposure.parquet', {'uid': [10], column: [5.]})
         damage = self.parquet('damage.parquet', {'uid': [10], column + '_mean': [0.]})
         loss = self.parquet('loss.parquet', {'uid': [10], column + '_mean': [3.]})
-        keys = ['parameter_set', 'feature', 'hazard', 'rp']
+        keys = ['scenario', 'feature', 'rp']
         fields = ['exposure', 'damage_amin', 'damage_mean', 'damage_amax', 'loss_amin', 'loss_mean', 'loss_amax']
         import_results(DamagesRp, 'damages_rp', keys, fields, yield_return_period_damages(exposure, damage, loss))
         row = DamagesRp.objects.get()
@@ -122,9 +122,8 @@ class JamaicaETLTests(TestCase):
 
     def test_feature_reload_preserves_results_and_rolls_back_unsafe_removal(self):
         from networks_to_db import reload_features
-        from map.models import ModelParameterSet
-        params = ModelParameterSet.for_values('damages_expected', {'rcp': '4.5', 'epoch': 2050})
-        DamagesExpected.objects.create(feature=self.feature, hazard='fluvial', parameter_set=params,
+        scenario = HazardScenario.for_values('fluvial', 'damages_expected', {'rcp': '4.5', 'epoch': 2050})
+        DamagesExpected.objects.create(feature=self.feature, scenario=scenario,
                                        protection_standard=0, ead_mean=5)
         replacement = Feature(id=10, string_id='updated', layer_id='roads', properties={}, geom=Point(3, 4, srid=4326))
         reload_features([replacement], ['roads'])

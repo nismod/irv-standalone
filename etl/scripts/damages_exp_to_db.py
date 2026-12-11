@@ -119,7 +119,7 @@ if __name__ == "__main__":
 
     import_results(
         DamagesExpected, "damages_expected",
-        ["parameter_set", "feature", "hazard", "protection_standard"],
+        ["scenario", "feature", "protection_standard"],
         ["ead_amin", "ead_mean", "ead_amax", "eael_amin", "eael_mean", "eael_amax"],
         yield_expected_damages(expected),
     )

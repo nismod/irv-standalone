@@ -106,7 +106,7 @@ if __name__ == "__main__":
         exit()
 
     import_results(
-        DamagesRp, "damages_rp", ["parameter_set", "feature", "hazard", "rp"],
+        DamagesRp, "damages_rp", ["scenario", "feature", "rp"],
         ["exposure", "damage_amin", "damage_mean", "damage_amax", "loss_amin", "loss_mean", "loss_amax"],
         yield_return_period_damages(exposure, damage, loss),
     )

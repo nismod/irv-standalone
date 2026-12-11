@@ -115,21 +115,26 @@ class HasDatasetAccess(BasePermission):
 
 
 def inaccessible_hazard_ids(user):
-    """Known hazard datasets that this user cannot access.
+    """Hazard codes whose linked presentation or legacy dataset is restricted.
 
-    Result hazards without a raster catalogue entry are left available: a
-    damage model does not require a matching raster dataset.
+    A hazard without a presentation can still supply model results.
     """
-    from .models import Dataset, RasterLayer
+    from .models import Dataset, Hazard, RasterLayer
 
+    visible = Dataset.objects.visible_to(user)
+    # Django adds an IS NOT NULL guard inside the negation, so a linked
+    # presentation with no dataset is denied for every user.
+    denied_presentations = set(Hazard.objects.filter(presentation__isnull=False).exclude(
+        presentation__dataset__in=visible,
+    ).values_list("pk", flat=True))
     unassigned = set(RasterLayer.objects.filter(identity__dataset__isnull=True).values_list("pk", flat=True))
     if user.is_superuser:
-        return unassigned
+        return unassigned | denied_presentations
 
     denied_layers = set(RasterLayer.objects.filter(identity__dataset__group__iexact="hazards").exclude(
-        identity__dataset__in=Dataset.objects.visible_to(user),
+        identity__dataset__in=visible,
     ).values_list("pk", flat=True))
     denied_datasets = set(Dataset.objects.filter(group__iexact="hazards").exclude(
-        pk__in=Dataset.objects.visible_to(user),
+        pk__in=visible,
     ).values_list("pk", flat=True))
-    return denied_layers | denied_datasets | unassigned
+    return denied_layers | denied_datasets | unassigned | denied_presentations
