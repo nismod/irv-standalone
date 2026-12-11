@@ -21,7 +21,8 @@ Give `Hazard` and `ExposureLayer` stable codes and optional one-to-one links
 to `LayerIdentity`. Either role can link to a feature or raster layer.
 `LayerIdentity` holds the dataset assignment, and the presentation layer
 supplies display settings. Damage access checks use the linked presentation's
-dataset alongside the existing hazard access rules.
+dataset alongside the existing hazard access rules. A linked presentation
+without a dataset blocks access to its hazard results for every user.
 [ADR 0001](0001-layer-identities-and-datasets.md)
 
 Use `HazardScenario` to link a hazard to a reusable `ModelParameterSet`. Each
@@ -38,8 +39,10 @@ still use the existing rendering paths. This decision covers damage scenario
 identity. Parameter storage, damage quantiles, and adaptation interventions
 can be decided independently.
 
-Migration `map.0037` registers domain layers from existing classifications,
-creates hazard records for result codes without overlays, and backfills
-scenario references while preserving damage rows and IDs. The upgrade
-requires pausing app and ETL writers while it rebuilds the damage keys.
+Migration `map.0037` links the existing rasters assigned to hazard datasets and
+registers exposure layers from existing classifications. It creates hazard
+records for result codes without overlays and backfills scenario references
+while preserving damage rows and IDs. Feature layers that represent hazards
+can be linked to their hazard records in Django admin. Pause app and ETL
+writers during the upgrade while it rebuilds the damage keys.
 [Upgrade and fixture reseeding](../README.md#infrastructure-tree-and-layers)

@@ -114,6 +114,25 @@ class FeatureAPIAccessTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["hazard"], "landslide")
 
+    def test_hazard_with_an_unassigned_presentation_is_hidden_from_all_users(self):
+        presentation = self.features["unlinked"].layer.identity
+        Hazard.objects.create(code="landslide", presentation=presentation)
+        result = DamagesExpected.objects.create(
+            feature=self.features["allowed"], protection_standard=0,
+            scenario=HazardScenario.for_values("landslide", "damages_expected", {"scenario": "allowed"}),
+        )
+        result_only = self.damages["allowed"]
+        superuser = User.objects.create_superuser(username="hazard-admin")
+
+        for user in (self.user, superuser):
+            with self.subTest(is_superuser=user.is_superuser):
+                self.client.force_authenticate(user)
+                self.assertEqual(self.client.get(f"/map/damages-expected/{result.id}").status_code, 404)
+                self.assertEqual(self.client.get(f"/map/damages-expected/{result_only.id}").status_code, 200)
+                response = self.client.get("/map/model-scenarios/damages_expected", {"layer": "allowed"})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual([row["hazard"] for row in response.json()], ["flood"])
+
     def test_hazard_dataset_id_is_restricted_even_when_layer_id_differs(self):
         dataset = Dataset.objects.create(id='coastal', label='Coastal', group='hazards')
         group = Group.objects.create(name='coastal-access')

@@ -122,6 +122,8 @@ def inaccessible_hazard_ids(user):
     from .models import Dataset, Hazard, RasterLayer
 
     visible = Dataset.objects.visible_to(user)
+    # Django adds an IS NOT NULL guard inside the negation, so a linked
+    # presentation with no dataset is denied for every user.
     denied_presentations = set(Hazard.objects.filter(presentation__isnull=False).exclude(
         presentation__dataset__in=visible,
     ).values_list("pk", flat=True))
