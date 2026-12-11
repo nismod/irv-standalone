@@ -16,6 +16,8 @@ from map.models import (
     DamagesExpected,
     DamagesRp,
     Dataset,
+    Hazard,
+    HazardScenario,
     LayerIdentity,
     RasterLayer,
     Feature,
@@ -100,19 +102,18 @@ class SyntheticResultsTests(TestCase):
         return output.getvalue()
 
     def snapshot(self):
-        return {
-            key: list(
-                model.objects.order_by("pk").values(
-                    *[
-                        field.name
-                        for field in model._meta.fields
-                        if field.name not in ("pk", "id", "parameter_set")
-                    ],
-                    "parameter_set__canonical_key",
-                )
-            )
-            for key, model in RESULT_MODELS.items()
-        }
+        snapshot = {}
+        for key, model in RESULT_MODELS.items():
+            hazard = "hazard" if key == "adaptation" else "scenario__hazard_id"
+            parameter_set = "parameter_set" if key == "adaptation" else "scenario__parameter_set"
+            fields = [
+                field.name for field in model._meta.fields
+                if field.name not in ("pk", "id", "parameter_set", "scenario", "hazard")
+            ]
+            snapshot[key] = list(model.objects.order_by(hazard, f"{parameter_set}__canonical_key", "pk").values(
+                *fields, hazard, f"{parameter_set}__canonical_key",
+            ))
+        return snapshot
 
     def test_dry_run_does_not_create_results_parameter_sets_or_run(self):
         output = self.seed("--dry-run")
@@ -122,6 +123,8 @@ class SyntheticResultsTests(TestCase):
             *RESULT_MODELS.values(),
             ModelParameterSet,
             ModelParameter,
+            Hazard,
+            HazardScenario,
             SyntheticDataRun,
         ):
             self.assertEqual(model.objects.count(), 0)
@@ -153,7 +156,7 @@ class SyntheticResultsTests(TestCase):
         )
         self.assertFalse(
             DamagesRp.objects.filter(
-                parameter_set__canonical_key='{"GWL":0.75}', rp=500
+                scenario__parameter_set__canonical_key='{"GWL":0.75}', rp=500
             ).exists()
         )
         self.assertEqual(
@@ -225,9 +228,10 @@ class SyntheticResultsTests(TestCase):
             "damages_expected", {"GWL": 0.75}
         )
         imported = DamagesExpected.objects.create(
-            parameter_set=existing_parameters,
+            scenario=HazardScenario.objects.create(
+                hazard=Hazard.objects.create(code="fluvial"), parameter_set=existing_parameters,
+            ),
             feature=self.features[0],
-            hazard="fluvial",
             protection_standard=0,
             ead_mean=777,
         )
@@ -241,9 +245,8 @@ class SyntheticResultsTests(TestCase):
             model_type="damages_expected", canonical_key='{"GWL":2}'
         )
         additional = DamagesExpected.objects.create(
-            parameter_set=generated_parameters,
+            scenario=HazardScenario.objects.get(hazard_id="fluvial", parameter_set=generated_parameters),
             feature=self.other_feature,
-            hazard="fluvial",
             protection_standard=0,
             ead_mean=888,
         )
@@ -302,7 +305,7 @@ class SyntheticResultsTests(TestCase):
             {self.other_feature.id},
         )
         self.assertEqual(
-            set(DamagesExpected.objects.values_list("hazard", flat=True)), {"fluvial"}
+            set(DamagesExpected.objects.values_list("scenario__hazard_id", flat=True)), {"fluvial"}
         )
         self.seed("--clear")
         self.seed(
@@ -342,11 +345,9 @@ class SyntheticResultsTests(TestCase):
     def test_full_coverage_tracks_only_inserted_ids_and_preserves_existing_results(
         self,
     ):
-        parameters = ModelParameterSet.for_values("damages_expected", {"GWL": 0.75})
         imported = DamagesExpected.objects.create(
-            parameter_set=parameters,
+            scenario=HazardScenario.for_values("fluvial", "damages_expected", {"GWL": 0.75}),
             feature=self.features[0],
-            hazard="fluvial",
             protection_standard=0,
             ead_mean=777,
         )
@@ -414,13 +415,15 @@ class SyntheticResultsTests(TestCase):
                 "adaptation_cost": 777,
             },
         }
+        parameters = {"rcp": "baseline", "epoch": 2010}
         for key, model in RESULT_MODELS.items():
+            if key == "adaptation":
+                scope = {"hazard": "cyclone", "parameter_set": ModelParameterSet.for_values(key, parameters)}
+            else:
+                scope = {"scenario": HazardScenario.for_values("cyclone", key, parameters)}
             model.objects.create(
-                parameter_set=ModelParameterSet.for_values(
-                    key, {"rcp": "baseline", "epoch": 2010}
-                ),
                 feature=self.other_feature,
-                hazard="cyclone",
+                **scope,
                 **dimensions[key],
             )
 
@@ -433,11 +436,26 @@ class SyntheticResultsTests(TestCase):
         self.assertEqual(original, self.snapshot())
         self.seed("--replace", "--all-features")
         self.assertEqual(features, list(Feature.objects.order_by("id").values()))
-        for model in RESULT_MODELS.values():
-            self.assertFalse(model.objects.filter(hazard="cyclone").exists())
+        for key, model in RESULT_MODELS.items():
+            field = "hazard" if key == "adaptation" else "scenario__hazard_id"
+            self.assertFalse(model.objects.filter(**{field: "cyclone"}).exists())
             self.assertFalse(model.objects.filter(feature=self.other_feature).exists())
         self.assertEqual(DamagesExpected.objects.count(), 96)
         self.assertTrue(SyntheticDataRun.objects.get().config["replace"])
+
+    def test_damage_only_reset_can_reseed_without_replacing_adaptation(self):
+        self.seed()
+        original = self.snapshot()
+        adaptation_ids = set(AdaptationCostBenefit.objects.values_list("id", flat=True))
+        DamagesExpected.objects.all().delete()
+        DamagesRp.objects.all().delete()
+
+        self.seed("--name", "after-migration")
+        self.assertEqual(self.snapshot(), original)
+        self.seed("--name", "after-migration", "--clear")
+        self.assertFalse(DamagesExpected.objects.exists())
+        self.assertFalse(DamagesRp.objects.exists())
+        self.assertEqual(set(AdaptationCostBenefit.objects.values_list("id", flat=True)), adaptation_ids)
 
     def test_replace_failure_restores_old_results_and_run_ownership(self):
         self.seed("--name", "previous")
@@ -472,11 +490,10 @@ class SyntheticResultsTests(TestCase):
             with transaction.atomic():
                 try:
                     DamagesExpected.objects.create(
-                        parameter_set=ModelParameterSet.objects.filter(
-                            model_type="damages_expected"
+                        scenario=HazardScenario.objects.filter(
+                            parameter_set__model_type="damages_expected", hazard_id="fluvial",
                         ).first(),
                         feature_id=2147483647,
-                        hazard="fluvial",
                         protection_standard=0,
                     )
                 except IntegrityError:

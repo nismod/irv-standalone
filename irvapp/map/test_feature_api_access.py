@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 
 from map.models import (
     AdaptationCostBenefit, DamagesExpected, DamagesRp, Dataset, Feature,
-    FeatureLayer, LayerIdentity, ModelParameterSet, RasterLayer,
+    FeatureLayer, Hazard, HazardScenario, LayerIdentity, ModelParameterSet, RasterLayer,
 )
 from raster.models import RasterTileSource
 
@@ -36,12 +36,12 @@ class FeatureAPIAccessTests(TestCase):
             self.features[name] = feature
             params = {"scenario": name}
             self.damages[name] = DamagesExpected.objects.create(
-                feature=feature, hazard="flood", protection_standard=0, ead_mean=10,
-                parameter_set=ModelParameterSet.for_values("damages_expected", params),
+                feature=feature, protection_standard=0, ead_mean=10,
+                scenario=HazardScenario.for_values("flood", "damages_expected", params),
             )
             self.rp[name] = DamagesRp.objects.create(
-                feature=feature, hazard="flood", rp=100,
-                parameter_set=ModelParameterSet.for_values("damages_rp", params),
+                feature=feature, rp=100,
+                scenario=HazardScenario.for_values("flood", "damages_rp", params),
             )
             self.adaptations[name] = AdaptationCostBenefit.objects.create(
                 feature=feature, hazard="flood", adaptation_name="wall", adaptation_protection_level=1,
@@ -89,8 +89,8 @@ class FeatureAPIAccessTests(TestCase):
         hazard = Dataset.objects.create(id="secret", label="Secret", group="hazards")
         hazard.access_groups.add(Group.objects.create(name="hazard-other"))
         secret = DamagesExpected.objects.create(
-            feature=self.features['allowed'], hazard="secret", protection_standard=0,
-            parameter_set=ModelParameterSet.for_values("damages_expected", {"scenario": "secret"}),
+            feature=self.features['allowed'], protection_standard=0,
+            scenario=HazardScenario.for_values("secret", "damages_expected", {"scenario": "secret"}),
         )
         detail = self.client.get(f"/map/features/{self.features['allowed'].id}").json()
         self.assertEqual([row['id'] for row in detail['damages_expected']], [self.damages['allowed'].id])
@@ -100,6 +100,19 @@ class FeatureAPIAccessTests(TestCase):
     def test_anonymous_requests_are_rejected(self):
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get('/map/features').status_code, 403)
+
+    def test_hazard_permissions_follow_a_feature_layer_with_a_different_id(self):
+        presentation = self.features["restricted"].layer.identity
+        Hazard.objects.create(code="landslide", presentation=presentation)
+        scenario = HazardScenario.for_values("landslide", "damages_rp", {"rp_model": "baseline"})
+        result = DamagesRp.objects.create(feature=self.features["allowed"], scenario=scenario, rp=100)
+        endpoint = f"/map/damages-rp/{result.id}"
+        self.assertEqual(self.client.get(endpoint).status_code, 404)
+
+        presentation.dataset.access_groups.add(self.group)
+        response = self.client.get(endpoint)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["hazard"], "landslide")
 
     def test_hazard_dataset_id_is_restricted_even_when_layer_id_differs(self):
         dataset = Dataset.objects.create(id='coastal', label='Coastal', group='hazards')
@@ -111,8 +124,8 @@ class FeatureAPIAccessTests(TestCase):
             label='Coast', quantity='depth', unit='m', stacking_order=0, display_order=0)
         params = {'scenario': 'coastal-only'}
         result = DamagesExpected.objects.create(
-            feature=self.features['allowed'], hazard='coastal', protection_standard=0, ead_mean=7,
-            parameter_set=ModelParameterSet.for_values('damages_expected', params),
+            feature=self.features['allowed'], protection_standard=0, ead_mean=7,
+            scenario=HazardScenario.for_values('coastal', 'damages_expected', params),
         )
         adaptation = AdaptationCostBenefit.objects.create(
             feature=self.features['allowed'], hazard='coastal', protector_feature_id=123,

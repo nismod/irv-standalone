@@ -54,8 +54,12 @@ class LayerDatasetMigrationTests(TransactionTestCase):
             with self.assertRaisesRegex(RuntimeError, 'orphan'):
                 MigrationExecutor(connection).migrate(before)
         finally:
-            identity.delete()
             executor = MigrationExecutor(connection)
+            apps = executor.loader.project_state([
+                ('map', '0032_remove_featurelayer_dataset_and_more'),
+                ('raster', '0010_rastertilesource_path_template'),
+            ]).apps
+            apps.get_model('map', 'LayerIdentity').objects.filter(pk=identity.pk).delete()
             executor.migrate(executor.loader.graph.leaf_nodes())
 
     def test_rollback_rejects_unassigned_raster_without_losing_data(self):
@@ -71,7 +75,11 @@ class LayerDatasetMigrationTests(TransactionTestCase):
             self.assertTrue(RasterLayer.objects.filter(pk='rain').exists())
             self.assertIsNone(LayerIdentity.objects.get(pk='rain').dataset_id)
         finally:
-            RasterLayer.objects.filter(pk='rain').delete()
-            LayerIdentity.objects.filter(pk='rain').delete()
             executor = MigrationExecutor(connection)
+            apps = executor.loader.project_state([
+                ('map', '0032_remove_featurelayer_dataset_and_more'),
+                ('raster', '0010_rastertilesource_path_template'),
+            ]).apps
+            apps.get_model('map', 'RasterLayer').objects.filter(pk='rain').delete()
+            apps.get_model('map', 'LayerIdentity').objects.filter(pk='rain').delete()
             executor.migrate(executor.loader.graph.leaf_nodes())

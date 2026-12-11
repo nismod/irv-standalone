@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from django.db import transaction
 
 from map.model_parameters import canonical_parameter_key
-from map.models import Feature, ModelParameterSet
+from map.models import Feature, HazardScenario, ModelParameterSet
 
 
 class ResultWriter:
@@ -14,6 +14,7 @@ class ResultWriter:
         self.model = model
         self.model_type = model_type
         self.key_fields = key_fields
+        self.key_attributes = [model._meta.get_field(field).attname for field in key_fields]
         self.value_fields = value_fields
         self.batch_size = batch_size
         self.parameters = {}
@@ -29,9 +30,16 @@ class ResultWriter:
 
     def add(self, parameters, **values):
         canonical = canonical_parameter_key(parameters)
-        if canonical not in self.parameters:
-            self.parameters[canonical] = ModelParameterSet.for_values(self.model_type, parameters).pk
-        values['parameter_set_id'] = self.parameters[canonical]
+        if self.model_type == "adaptation":
+            if canonical not in self.parameters:
+                self.parameters[canonical] = ModelParameterSet.for_values(self.model_type, parameters).pk
+            values["parameter_set_id"] = self.parameters[canonical]
+        else:
+            hazard = values.pop("hazard")
+            key = (hazard, canonical)
+            if key not in self.parameters:
+                self.parameters[key] = HazardScenario.for_values(hazard, self.model_type, parameters).pk
+            values["scenario_id"] = self.parameters[key]
         self.pending.append(self.model(**values))
         self.count += 1
         if len(self.pending) >= self.batch_size:
@@ -41,8 +49,7 @@ class ResultWriter:
         if not self.pending:
             return
         keys = [
-            tuple(getattr(row, field + '_id' if field in ('parameter_set', 'feature') else field)
-                  for field in self.key_fields)
+            tuple(getattr(row, attribute) for attribute in self.key_attributes)
             for row in self.pending
         ]
         try:

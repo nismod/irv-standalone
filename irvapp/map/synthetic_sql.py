@@ -28,7 +28,10 @@ def insert_fixtures(model, model_type, features, scenarios, seed, adaptations):
         "damages_rp": ["damage", "loss"],
         "adaptation": ["avoided_ead", "avoided_eael"],
     }[model_type]
-    columns = ["parameter_set_id", "feature_id", "hazard", *dimensions]
+    key_columns = ["scenario_id", "feature_id"]
+    if model_type == "adaptation":
+        key_columns = ["parameter_set_id", "feature_id", "hazard"]
+    columns = [*key_columns, *dimensions]
     expressions = list(columns)
     for name in means:
         columns.extend([name + "_amin", name + "_mean", name + "_amax"])
@@ -79,11 +82,12 @@ def insert_fixtures(model, model_type, features, scenarios, seed, adaptations):
             SELECT * FROM unnest(%(ids)s::bigint[], %(positions)s::int[], %(protectors)s::int[])
                 AS selected(feature_id, position, protector_id)
         ), scenarios AS (
-            SELECT parameter_set_id, hazard, severity, annual_factor,
+            SELECT scenario_id, parameter_set_id, hazard, severity, annual_factor,
                 ARRAY(SELECT jsonb_array_elements_text(periods)::int) AS return_periods,
                 (SELECT max(value::float8) FROM jsonb_array_elements_text(periods) AS period(value)) AS max_rp
             FROM jsonb_to_recordset(%(scenarios)s::jsonb) AS scenario(
-                parameter_set_id bigint, hazard text, severity float8, annual_factor float8, periods jsonb
+                scenario_id bigint, parameter_set_id bigint, hazard text,
+                severity float8, annual_factor float8, periods jsonb
             )
         ), base AS MATERIALIZED (
             SELECT features.*, scenarios.*,

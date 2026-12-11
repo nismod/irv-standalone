@@ -8,12 +8,15 @@ import re
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
+from django.db.models import Q
 
 from map.model_parameters import canonical_parameter_key
 from map.models import (
     AdaptationCostBenefit,
     DamagesExpected,
     DamagesRp,
+    Hazard,
+    HazardScenario,
     RasterLayer,
     Feature,
     FeatureLayer,
@@ -189,7 +192,7 @@ class Command(BaseCommand):
             "--hazard",
             action="append",
             default=[],
-            help="Hazard dataset ID; repeat to select several (default: all hazard rasters).",
+            help="Hazard code; repeat to select several (default: all hazard rasters).",
         )
         parser.add_argument(
             "--protector-id",
@@ -256,22 +259,28 @@ class Command(BaseCommand):
             self.report(run.result_ids)
             return
 
-        datasets = (
-            RasterLayer.objects.filter(identity__dataset__group__iexact="hazards")
-            .select_related("tile_source")
+        raster_layers = (
+            RasterLayer.objects.filter(
+                Q(identity__dataset__group__iexact="hazards") | Q(identity__hazard__isnull=False),
+            )
+            .select_related("tile_source", "identity__hazard")
             .order_by("pk")
         )
+        hazard_rasters = {}
+        for layer in raster_layers:
+            hazard = getattr(layer.identity, "hazard", None)
+            code = hazard.code if hazard is not None else layer.pk
+            if code in hazard_rasters:
+                raise CommandError(f"Multiple raster sources use hazard code {code!r}.")
+            hazard_rasters[code] = layer
         if config["hazard"]:
-            datasets = datasets.filter(pk__in=config["hazard"])
-        datasets = list(datasets)
-        missing = set(config["hazard"]) - {item.pk for item in datasets}
-        if missing:
-            raise CommandError(
-                f"Unknown hazards or missing raster sources: {', '.join(sorted(missing))}"
-            )
-        if not datasets:
+            missing = set(config["hazard"]) - hazard_rasters.keys()
+            if missing:
+                raise CommandError(f"Unknown hazards or missing raster sources: {', '.join(sorted(missing))}")
+            hazard_rasters = {code: hazard_rasters[code] for code in config["hazard"]}
+        if not hazard_rasters:
             raise CommandError("No hazard datasets with raster sources were found.")
-        scenarios = {item.pk: raster_scenarios(item) for item in datasets}
+        scenarios = {code: raster_scenarios(layer) for code, layer in hazard_rasters.items()}
 
         layers = FeatureLayer.objects.order_by("pk")
         if config["layer"]:
@@ -389,6 +398,23 @@ class Command(BaseCommand):
                                 f"Inconsistent existing parameter set {parameter_set.pk}; no synthetic data was saved."
                             )
                         parameter_sets[key] = parameter_set.pk
+            result_scopes = {}
+            for hazard_code, combinations in scenarios.items():
+                hazard, _ = Hazard.objects.get_or_create(
+                    code=hazard_code, defaults={"presentation_id": hazard_rasters[hazard_code].pk},
+                )
+                for item in combinations:
+                    canonical = canonical_parameter_key(item["parameters"])
+                    for model_type in RESULT_MODELS:
+                        parameter_set_id = parameter_sets[(model_type, canonical)]
+                        if model_type == "adaptation":
+                            scope = {"hazard": hazard_code, "parameter_set_id": parameter_set_id}
+                        else:
+                            scenario, _ = HazardScenario.objects.get_or_create(
+                                hazard=hazard, parameter_set_id=parameter_set_id,
+                            )
+                            scope = {"scenario_id": scenario.pk}
+                        result_scopes[(hazard_code, model_type, canonical)] = scope
             result_ids = {
                 key: ({"ranges": [], "count": 0} if options["all_features"] else [])
                 for key in RESULT_MODELS
@@ -399,7 +425,7 @@ class Command(BaseCommand):
                     scenarios,
                     protectors,
                     config["seed"],
-                    parameter_sets,
+                    result_scopes,
                     result_ids,
                 )
             pending = {key: [] for key in RESULT_MODELS}
@@ -419,7 +445,7 @@ class Command(BaseCommand):
                                 scenario_index,
                                 position,
                                 config["seed"],
-                                parameter_sets,
+                                result_scopes,
                             )
                             for key in RESULT_MODELS:
                                 if len(pending[key]) >= BATCH_SIZE:
@@ -443,7 +469,7 @@ class Command(BaseCommand):
         self.report(result_ids)
 
     def generate_all(
-        self, samples, scenarios, protectors, seed, parameter_sets, result_ids
+        self, samples, scenarios, protectors, seed, result_scopes, result_ids
     ):
         sql_scenarios = {key: [] for key in RESULT_MODELS}
         for hazard, combinations in scenarios.items():
@@ -461,10 +487,8 @@ class Command(BaseCommand):
                 for key in RESULT_MODELS:
                     sql_scenarios[key].append(
                         {
+                            **result_scopes[(hazard, key, canonical_parameter_key(item["parameters"]))],
                             "hazard": hazard,
-                            "parameter_set_id": parameter_sets[
-                                (key, canonical_parameter_key(item["parameters"]))
-                            ],
                             "severity": 1 + index * 0.25,
                             "annual_factor": factor,
                             "periods": periods,
@@ -514,7 +538,7 @@ class Command(BaseCommand):
         scenario_index,
         position,
         seed,
-        parameter_sets,
+        result_scopes,
     ):
         annual, loss, damages, cost = fixture_values(
             seed, feature_id, hazard, scenario_index, item["return_periods"], position
@@ -524,8 +548,7 @@ class Command(BaseCommand):
         def common(model_type):
             return {
                 "feature_id": feature_id,
-                "hazard": hazard,
-                "parameter_set_id": parameter_sets[(model_type, parameter_key)],
+                **result_scopes[(hazard, model_type, parameter_key)],
             }
 
         for protection, fraction in ((0, 1), (100, 0.6)):
@@ -612,8 +635,12 @@ class Command(BaseCommand):
                     ).delete()
             for parameter_set_id in run.parameter_set_ids:
                 if not any(
-                    model.objects.filter(parameter_set_id=parameter_set_id).exists()
-                    for model in RESULT_MODELS.values()
+                    model.objects.filter(**{field: parameter_set_id}).exists()
+                    for model, field in (
+                        (DamagesExpected, "scenario__parameter_set_id"),
+                        (DamagesRp, "scenario__parameter_set_id"),
+                        (AdaptationCostBenefit, "parameter_set_id"),
+                    )
                 ):
                     ModelParameterSet.objects.filter(pk=parameter_set_id).delete()
             run.delete()

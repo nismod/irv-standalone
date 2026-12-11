@@ -6,6 +6,8 @@ This diagram reflects the current Django model definitions in `irvapp/map/models
 erDiagram
     LAYER_IDENTITY ||--o| FEATURE_LAYER : "identity (PK/FK)"
     LAYER_IDENTITY ||--o| RASTER_LAYER : "identity (PK/FK)"
+    LAYER_IDENTITY o|--o| HAZARD : presentation
+    LAYER_IDENTITY o|--o| EXPOSURE_LAYER : presentation
     DATASET o|--o{ LAYER_IDENTITY : dataset
     RASTER_TILE_SOURCE ||--o{ RASTER_LAYER : tile_source
     FEATURE_LAYER ||--o{ FEATURE : layer
@@ -15,12 +17,14 @@ erDiagram
     DATASET }o--o{ AUTH_GROUP : access_groups
 
     MODEL_PARAMETER_SET ||--o{ MODEL_PARAMETER : parameters
+    HAZARD ||--o{ HAZARD_SCENARIO : hazard
+    MODEL_PARAMETER_SET ||--o{ HAZARD_SCENARIO : parameter_set
     FEATURE ||--o{ ADAPTATION_COST_BENEFIT : feature
     MODEL_PARAMETER_SET ||--o{ ADAPTATION_COST_BENEFIT : parameter_set
     FEATURE ||--o{ DAMAGES_EXPECTED : feature
-    MODEL_PARAMETER_SET ||--o{ DAMAGES_EXPECTED : parameter_set
+    HAZARD_SCENARIO ||--o{ DAMAGES_EXPECTED : scenario
     FEATURE ||--o{ DAMAGES_RP : feature
-    MODEL_PARAMETER_SET ||--o{ DAMAGES_RP : parameter_set
+    HAZARD_SCENARIO ||--o{ DAMAGES_RP : scenario
 
     PAGE ||--o{ MARKDOWN_BLOCK : page
     PAGE ||--o{ LOGO : page
@@ -29,6 +33,14 @@ erDiagram
         string id PK
         string kind
         string dataset_id
+    }
+    HAZARD {
+        string code PK
+        string presentation_id FK
+    }
+    EXPOSURE_LAYER {
+        string code PK
+        string presentation_id FK
     }
     FEATURE_LAYER {
         string layer_name PK
@@ -94,6 +106,11 @@ erDiagram
         string model_type
         text canonical_key
     }
+    HAZARD_SCENARIO {
+        bigint id PK
+        string hazard_id FK
+        bigint parameter_set_id FK
+    }
     ADAPTATION_COST_BENEFIT {
         bigint id
         bigint parameter_set_id PK
@@ -105,17 +122,15 @@ erDiagram
     }
     DAMAGES_EXPECTED {
         bigint id
-        bigint parameter_set_id PK
+        bigint scenario_id PK
         bigint feature_id PK
-        string hazard PK
         int protection_standard PK
         float ead_mean
     }
     DAMAGES_RP {
         bigint id
-        bigint parameter_set_id PK
+        bigint scenario_id PK
         bigint feature_id PK
-        string hazard PK
         int rp PK
         float exposure
     }
@@ -164,4 +179,6 @@ erDiagram
     }
 ```
 
-Notes: layer identities are shared IDs with one-to-one subtype rows; `identity_kind` is constrained to the corresponding subtype. Feature layer styles retain their original ID until a matching feature layer is available; linked IDs must match. Result tables use composite primary keys (shown with `PK` on each constituent) and also have unique sequence-backed `id` values. `ModelParameterSet` has a unique constraint on `(model_type, canonical_key)`; `ModelParameter` on `(parameter_set_id, name)`; `MarkdownBlock` on `(page_id, slot)`. `SyntheticDataRun` stores IDs in JSON, not relational foreign keys.
+Layer identities are shared IDs with one-to-one subtype rows. The database constrains `identity_kind` to the corresponding subtype. A hazard or exposure can link to either subtype. Feature layer styles retain their original ID until a matching feature layer is available, and linked IDs must match.
+
+Result tables use composite primary keys and have unique sequence-backed `id` values. `HazardScenario` is unique by `(hazard_id, parameter_set_id)`. `ModelParameterSet` is unique by `(model_type, canonical_key)`, `ModelParameter` by `(parameter_set_id, name)`, and `MarkdownBlock` by `(page_id, slot)`. `SyntheticDataRun` stores result and parameter-set IDs in JSON.

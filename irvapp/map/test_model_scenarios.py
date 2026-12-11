@@ -9,7 +9,7 @@ from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from map.models import (
-    AdaptationCostBenefit, DamagesExpected, Dataset, Feature, FeatureLayer, LayerIdentity, ModelParameterSet,
+    AdaptationCostBenefit, DamagesExpected, Dataset, Feature, FeatureLayer, HazardScenario, LayerIdentity, ModelParameterSet,
 )
 
 
@@ -34,8 +34,8 @@ class ModelScenarioTests(TestCase):
 
     def damage(self, feature, parameters, hazard="flood", protection=0, amount=10):
         return DamagesExpected.objects.create(
-            feature=feature, hazard=hazard, protection_standard=protection,
-            parameter_set=ModelParameterSet.for_values("damages_expected", parameters),
+            feature=feature, protection_standard=protection,
+            scenario=HazardScenario.for_values(hazard, "damages_expected", parameters),
             ead_mean=amount,
         )
 
