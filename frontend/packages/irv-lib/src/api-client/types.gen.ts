@@ -70,7 +70,6 @@ export type DamagesExpected = {
     readonly parameters: {
         [key: string]: unknown;
     };
-    protection_standard: number;
     ead_amin?: number | null;
     ead_mean?: number | null;
     ead_amax?: number | null;
@@ -191,7 +190,6 @@ export type ModelScenario = {
     parameters: {
         [key: string]: unknown;
     };
-    protection_standard?: number;
     adaptation_name?: string;
     adaptation_protection_level?: number;
 };
@@ -409,7 +407,6 @@ export type CurrentUserWritable = {
 };
 
 export type DamagesExpectedWritable = {
-    protection_standard: number;
     ead_amin?: number | null;
     ead_mean?: number | null;
     ead_amax?: number | null;

@@ -1,5 +1,7 @@
 """Load expected damages from a single file to database
 """
+import re
+
 import pyarrow.parquet as pq
 
 import sys
@@ -24,7 +26,6 @@ def yield_expected_damages(expected_fname):
             for row in batch_df.itertuples():
                 yield ({"rcp": str(row.rcp), "epoch": int(row.epoch)}, dict(
                     feature_id=int(row.uid), hazard=str(row.hazard),
-                    protection_standard=int(row.protection_standard),
                     ead_amin=row.ead_amin, ead_mean=row.ead_mean, ead_amax=row.ead_amax,
                     eael_amin=row.eael_amin, eael_mean=row.eael_mean, eael_amax=row.eael_amax,
                 ))
@@ -34,56 +35,23 @@ def yield_expected_damages(expected_fname):
 def parse_exp_damage_batch(batch):
     """Parse a parquet (arrow) row batch to pandas"""
     data = batch.to_pandas()
-    # parquet files come in "fat" format, with string column names representing
-    # damage type, defended status, and min/mean/max suffix
-    data_cols = [c for c in batch.schema.names if "EA" in c]
+    data_cols = [
+        col for col in batch.schema.names
+        if re.fullmatch(r"(ead|eael)_undefended_(amin|mean|amax)", col, re.IGNORECASE)
+    ]
     if not data_cols:
-        raise ValueError("No result columns found in source")
+        raise ValueError("No undefended expected damage columns found in source")
 
-    # no protection_standard in list by default, append if in scheme
     id_vars = ["uid", "hazard", "rcp", "epoch"]
-    if "protection_standard" in batch.schema.names:
-        id_vars.append("protection_standard")
-
     if data[id_vars].isna().any().any():
         raise ValueError("Expected damage source has missing scenario or feature IDs")
 
-    # melt to long format
     data = (
         data.melt(id_vars=id_vars, value_vars=data_cols)
         .query("value > 0")
-        .reset_index(drop=True)
     )
-
-    # parse string key column for metadata
-    meta = data.variable.str.extract(r"^([^_]+)_(\w+)_([^_]+)$")
-    meta.columns = ["damage", "defended", "var"]
-    if (meta.isna().any().any()
-            or not meta.damage.str.lower().isin(["ead", "eael"]).all()
-            or not meta["var"].isin(["amin", "mean", "amax"]).all()):
-        raise ValueError("Unrecognized expected damage column name")
-
-    # join metadata columns
-    data = data.join(meta)
-    if "protection_standard" not in batch.schema.names:
-        data["protection_standard"] = 0
-    else:
-        data.loc[data.defended == "undefended", "protection_standard"] = 0
-
-    # Pivot back up so we end with a row per uid, hazard, etc.
-    # See the index columns below.
-    # and columns for each damage type, each with min/mean/max
-    data = (
-        data.drop(columns="variable")
-        .pivot(
-            index=["uid", "hazard", "rcp", "epoch", "protection_standard"],
-            columns=["damage", "var"],
-            values="value",
-        )
-        .fillna(0)
-    )
-
-    data.columns = [f"{var.lower()}_{stat}" for var, stat in data.columns]
+    data["metric"] = data["variable"].str.lower().str.replace("_undefended_", "_", regex=False)
+    data = data.pivot(index=id_vars, columns="metric", values="value").fillna(0)
 
     # ensure all columns are present - may be missing in case the data didn't
     # have any non-zero values in this batch
@@ -119,7 +87,7 @@ if __name__ == "__main__":
 
     import_results(
         DamagesExpected, "damages_expected",
-        ["scenario", "feature", "protection_standard"],
+        ["scenario", "feature"],
         ["ead_amin", "ead_mean", "ead_amax", "eael_amin", "eael_mean", "eael_amax"],
         yield_expected_damages(expected),
     )

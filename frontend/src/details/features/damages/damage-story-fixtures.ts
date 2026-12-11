@@ -27,7 +27,6 @@ export function expectedDamageRows(scenarios: Record<string, unknown>[]) {
         feature: 1,
         hazard: 'fluvial',
         parameters,
-        protection_standard: 0,
         ead_mean: 1_130_000 + index * 5_000,
         ead_amin: 900_000 + index * 4_000,
         ead_amax: 1_300_000 + index * 6_000,

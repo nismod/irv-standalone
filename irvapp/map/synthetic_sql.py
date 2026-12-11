@@ -14,7 +14,7 @@ def insert_fixtures(model, model_type, features, scenarios, seed, adaptations):
     """
     quote = connection.ops.quote_name
     dimensions = {
-        "damages_expected": ["protection_standard"],
+        "damages_expected": [],
         "damages_rp": ["rp", "exposure"],
         "adaptation": [
             "adaptation_name",
@@ -45,10 +45,9 @@ def insert_fixtures(model, model_type, features, scenarios, seed, adaptations):
 
     computed = {
         "damages_expected": """
-            SELECT metrics.*, standard AS protection_standard,
-                round((annual * fraction)::numeric, 2) AS ead,
-                round((annual * 0.35 * fraction)::numeric, 2) AS eael
-            FROM metrics CROSS JOIN (VALUES (0, 1.0), (100, 0.6)) AS protection(standard, fraction)
+            SELECT metrics.*, round(annual::numeric, 2) AS ead,
+                round((annual * 0.35)::numeric, 2) AS eael
+            FROM metrics
         """,
         "damages_rp": """
             SELECT period_values.*, round((damage * 0.35)::numeric, 2) AS loss,

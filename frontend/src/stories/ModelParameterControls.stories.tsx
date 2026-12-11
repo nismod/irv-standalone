@@ -1,18 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useAtom } from 'jotai';
-import { useState } from 'react';
 import { ModelParameterControls } from '@nismod/irv-lib/model-scenarios/ModelParameterControls';
-import {
-  ModelParameterControl,
-  type NumericControl,
-} from '@nismod/irv-lib/model-scenarios/ModelParameterControl';
+import type { NumericControl } from '@nismod/irv-lib/model-scenarios/ModelParameterControl';
 import { modelParametersState } from '@nismod/irv-lib/model-scenarios/state';
-import {
-  ModelScenario,
-  parameterKey,
-  selectResult,
-} from '@nismod/irv-lib/model-scenarios/scenarios';
+import { ModelScenario, selectResult } from '@nismod/irv-lib/model-scenarios/scenarios';
 
 const sparse: ModelScenario[] = [
   { hazard: 'heat', parameters: { gwl: 1.5, slr: 0, member: 'a' } },
@@ -30,16 +22,8 @@ function ScenarioPicker({
   numericControl?: NumericControl;
 }) {
   const [preferred, setParameters] = useAtom(modelParametersState('damages_expected'));
-  const [protection, setProtection] = useState(0);
-  const result = selectResult(rows ?? [], preferred, { protection_standard: protection });
+  const result = selectResult(rows ?? [], preferred);
   const parameters = result?.parameters ?? null;
-  const protectionLevels = [
-    ...new Set(
-      (rows ?? [])
-        .filter((row) => result && parameterKey(row.parameters) === parameterKey(result.parameters))
-        .map((row) => row.protection_standard),
-    ),
-  ].filter((value) => typeof value === 'number');
   return (
     <div style={{ width: 300 }}>
       <ModelParameterControls
@@ -49,17 +33,7 @@ function ScenarioPicker({
         error={error}
         numericControl={numericControl}
       />
-      {protectionLevels.length > 1 && (
-        <ModelParameterControl
-          title="Protection standard"
-          value={result.protection_standard}
-          options={protectionLevels}
-          onChange={setProtection}
-          numericControl={numericControl}
-        />
-      )}
       <output data-testid="parameters">{JSON.stringify(parameters)}</output>
-      <output data-testid="protection">{result?.protection_standard}</output>
     </div>
   );
 }
@@ -107,9 +81,7 @@ export const NumericSliders: Story = {
       { gwl: 2, slr: 20, member: 'a' },
       { gwl: 2, slr: 80, member: 'a' },
       { gwl: 5, slr: 80, member: 'a' },
-    ].flatMap((parameters) =>
-      [0, 100].map((protection_standard) => ({ hazard: 'flood', parameters, protection_standard })),
-    ),
+    ].map((parameters) => ({ hazard: 'flood', parameters })),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -129,17 +101,11 @@ export const NumericSliders: Story = {
     slr.focus();
     await userEvent.keyboard('{End}');
     expect(slr).toHaveAttribute('aria-valuetext', '80');
-    const protection = canvas.getByRole('slider', { name: 'Protection standard' });
-    protection.focus();
-    await userEvent.keyboard('{End}');
-    expect(protection).toHaveAttribute('aria-valuetext', '100');
-    expect(canvas.getByTestId('protection')).toHaveTextContent('100');
     gwl.focus();
     await userEvent.keyboard('{End}');
     expect(gwl).toHaveAttribute('aria-valuetext', '5');
     expect(canvas.getByTestId('parameters')).toHaveTextContent('"gwl":5,"slr":80');
     expect(canvas.getByRole('slider', { name: 'SLR' })).toBeDisabled();
-    expect(canvas.getByTestId('protection')).toHaveTextContent('100');
   },
 };
 
@@ -165,11 +131,11 @@ export const NumericSelects: Story = {
     const canvas = within(canvasElement);
     expect(canvas.queryByRole('slider')).not.toBeInTheDocument();
     expect(canvas.getByRole('combobox', { name: 'GWL' })).toBeEnabled();
-    await userEvent.click(canvas.getByRole('combobox', { name: 'Protection standard' }));
+    await userEvent.click(canvas.getByRole('combobox', { name: 'GWL' }));
     await userEvent.click(
-      await within(canvasElement.ownerDocument.body).findByRole('option', { name: '100' }),
+      await within(canvasElement.ownerDocument.body).findByRole('option', { name: '5' }),
     );
-    expect(canvas.getByTestId('protection')).toHaveTextContent('100');
+    expect(canvas.getByTestId('parameters')).toHaveTextContent('"gwl":5,"slr":80');
   },
 };
 

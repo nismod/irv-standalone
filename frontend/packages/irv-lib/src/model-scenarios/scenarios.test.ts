@@ -14,9 +14,9 @@ import {
 } from './scenarios';
 
 const rows: ModelScenario[] = [
-  { hazard: 'flood', parameters: { gwl: 1.5, slr: 0, member: 'a' }, protection_standard: 0 },
-  { hazard: 'flood', parameters: { gwl: 2, slr: 0.5, member: 'a' }, protection_standard: 0 },
-  { hazard: 'flood', parameters: { gwl: 2, slr: 1, member: 'b' }, protection_standard: 0 },
+  { hazard: 'flood', parameters: { gwl: 1.5, slr: 0, member: 'a' } },
+  { hazard: 'flood', parameters: { gwl: 2, slr: 0.5, member: 'a' } },
+  { hazard: 'flood', parameters: { gwl: 2, slr: 1, member: 'b' } },
 ];
 
 describe('model scenarios', () => {
@@ -25,7 +25,7 @@ describe('model scenarios', () => {
     const fieldSpec: FieldSpec = {
       fieldGroup: 'damages_expected',
       field: 'ead_mean',
-      fieldDimensions: scenarioDimensions({ hazard: 'flood', protection_standard: 0, parameters }),
+      fieldDimensions: scenarioDimensions({ hazard: 'flood', parameters }),
     };
     expect(fieldSpec.fieldDimensions.parameters).toEqual(parameters);
   });
@@ -47,11 +47,11 @@ describe('model scenarios', () => {
     expect(selectParameters(rows, { gwl: 2, slr: 999 })).toEqual(rows[1].parameters);
   });
 
-  it('offers all-hazard scenarios only at a shared parameter set and protection standard', () => {
+  it('offers all-hazard scenarios only at compatible parameter values', () => {
     const combined = [
       ...rows,
       { ...rows[1], hazard: 'heat' },
-      { ...rows[0], hazard: 'heat', protection_standard: 100 },
+      { hazard: 'heat', parameters: { gwl: 1.5, slr: 0, member: 'c' } },
       { ...rows[2], parameters: { gwl: 4 }, hazard: 'heat' },
     ];
     expect(scenariosForHazard(combined, 'all')).toEqual([{ ...rows[1], hazard: 'all' }]);
@@ -68,9 +68,9 @@ describe('model scenarios', () => {
 
   it('combines independent hazard parameters and keeps shared dimensions compatible', () => {
     const catalogue: ModelScenario[] = [
-      ...[0, 20].map((SLR) => ({ hazard: 'coastal', parameters: { SLR }, protection_standard: 0 })),
-      ...[2, 3].map((GWL) => ({ hazard: 'fluvial', parameters: { GWL }, protection_standard: 0 })),
-      { hazard: 'pluvial', parameters: { GWL: 2 }, protection_standard: 0 },
+      ...[0, 20].map((SLR) => ({ hazard: 'coastal', parameters: { SLR } })),
+      ...[2, 3].map((GWL) => ({ hazard: 'fluvial', parameters: { GWL } })),
+      { hazard: 'pluvial', parameters: { GWL: 2 } },
     ];
     const all = scenariosForHazard(catalogue, 'all');
     expect(all.map((row) => row.parameters)).toEqual([
@@ -81,7 +81,6 @@ describe('model scenarios', () => {
     expect(scenarioDimensions(selected)).toEqual({
       hazard: 'all',
       parameters: { SLR: 20, GWL: 2 },
-      protection_standard: 0,
       hazard_parameters: { coastal: { SLR: 20 }, fluvial: { GWL: 2 }, pluvial: { GWL: 2 } },
     });
     expect(parameterOptions(all, all[0].parameters, 'SLR').map((option) => option.value)).toEqual([
@@ -94,7 +93,6 @@ describe('model scenarios', () => {
           {
             hazard: 'wind',
             parameters: { GWL: '2' },
-            protection_standard: 0,
           },
         ],
         'all',
@@ -104,11 +102,10 @@ describe('model scenarios', () => {
   });
 
   it('keeps fixed result dimensions outside the parameter set', () => {
-    const result = selectResult(rows, rows[1].parameters, { protection_standard: 0 });
+    const result = selectResult(rows, rows[1].parameters);
     expect(scenarioDimensions(result)).toEqual({
       hazard: 'flood',
       parameters: { gwl: 2, slr: 0.5, member: 'a' },
-      protection_standard: 0,
     });
     const adaptations = [
       {
@@ -140,12 +137,10 @@ describe('model scenarios', () => {
     const catalogue: ModelScenario[] = ['coastal', 'fluvial', 'pluvial'].map((hazard) => ({
       hazard,
       parameters: { GWL: 2 },
-      protection_standard: 0,
     }));
     expect(scenariosForHazards(catalogue, ['fluvial', 'pluvial'])).toEqual([
       {
         parameters: { GWL: 2 },
-        protection_standard: 0,
         hazard_parameters: { fluvial: { GWL: 2 }, pluvial: { GWL: 2 } },
       },
     ]);

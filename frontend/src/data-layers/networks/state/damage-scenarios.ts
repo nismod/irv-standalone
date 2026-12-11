@@ -1,11 +1,7 @@
 import { atom } from 'jotai';
 import { FieldSpec } from '@nismod/irv-lib/data-map/view-layers';
 import { mapViewConfig } from '@nismod/irv-lib/state/map-view/map-view-config';
-import {
-  damageSourceState,
-  damageTypeState,
-  damageProtectionStandardState,
-} from '@nismod/irv-lib/state/damage-map';
+import { damageSourceState, damageTypeState } from '@nismod/irv-lib/state/damage-map';
 import {
   modelParametersState,
   scenarioCatalogState,
@@ -36,9 +32,7 @@ export const damageScenarioState = atom((get) => {
   const selectedHazards =
     requested === 'all' ? hazards : hazards.filter((hazard) => requested.includes(hazard));
   const rows = scenariosForHazards(available, requested === 'all' ? 'all' : selectedHazards);
-  const result = selectResult(rows, get(modelParametersState('damages_expected')), {
-    protection_standard: get(damageProtectionStandardState),
-  });
+  const result = selectResult(rows, get(modelParametersState('damages_expected')));
   return { catalog, hazards, selectedHazards, rows, result };
 });
 

@@ -35,20 +35,14 @@ export const AssetListPage = () => {
 
   const [model, setModel] = useState<ModelType>('damages_expected');
   const [requestedHazard, setHazard] = useState('all');
-  const [dimensions, setDimensions] = useState<Partial<ModelScenario>>({ protection_standard: 0 });
+  const [dimensions, setDimensions] = useState<Partial<ModelScenario>>({});
   const [parameters, setParameters] = useAtom(modelParametersState(model));
   const catalog = useAtomValue(scenarioCatalogState(scenarioQueryKey(model, layerSpec)));
   const availableHazards = [...new Set(catalog?.rows.map((row) => row.hazard) ?? [])];
   const hazards = model === 'damages_expected' ? ['all', ...availableHazards] : availableHazards;
   const hazard = hazards.includes(requestedHazard) ? requestedHazard : hazards[0];
   const rows = scenariosForHazard(catalog?.rows ?? [], hazard);
-  const preferredDimensions =
-    model === 'damages_expected'
-      ? { protection_standard: dimensions.protection_standard ?? 0 }
-      : Object.fromEntries(
-          Object.entries(dimensions).filter(([name]) => name.startsWith('adaptation_')),
-        );
-  const result = selectResult(rows, parameters, preferredDimensions);
+  const result = selectResult(rows, parameters, model === 'adaptation' ? dimensions : {});
   const selectedFieldSpec: FieldSpec | null = result
     ? {
         fieldGroup: model,

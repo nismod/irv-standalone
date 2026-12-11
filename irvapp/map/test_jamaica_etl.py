@@ -35,7 +35,7 @@ class JamaicaETLTests(TestCase):
         from damages_exp_to_db import yield_expected_damages
         from result_import import import_results
         fields = ['ead_amin', 'ead_mean', 'ead_amax', 'eael_amin', 'eael_mean', 'eael_amax']
-        keys = ['scenario', 'feature', 'protection_standard']
+        keys = ['scenario', 'feature']
         path = self.parquet('expected.parquet', {'uid': [10], 'hazard': ['fluvial'], 'rcp': ['4.5'], 'epoch': [2050], 'EAD_undefended_mean': [7.0]})
         import_results(DamagesExpected, 'damages_expected', keys, fields, yield_expected_damages(path))
         import_results(DamagesExpected, 'damages_expected', keys, fields, yield_expected_damages(path))
@@ -46,6 +46,21 @@ class JamaicaETLTests(TestCase):
             import_results(DamagesExpected, 'damages_expected', keys, fields,
                            list(yield_expected_damages(path)) * 2)
         self.assertEqual(DamagesExpected.objects.count(), 1)
+
+    def test_expected_import_reads_undefended_values_from_legacy_files(self):
+        from damages_exp_to_db import yield_expected_damages
+
+        identifiers = {'uid': [10], 'hazard': ['fluvial'], 'rcp': ['4.5'], 'epoch': [2050]}
+        both = self.parquet('both.parquet', {
+            **identifiers, 'protection_standard': [100],
+            'EAD_undefended_mean': [7.0], 'EAD_defended_mean': [2.0],
+        })
+        rows = list(yield_expected_damages(both))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][1]['ead_mean'], 7.0)
+        defended = self.parquet('defended.parquet', {**identifiers, 'EAD_defended_mean': [2.0]})
+        with self.assertRaisesRegex(ValueError, 'No undefended expected damage columns'):
+            list(yield_expected_damages(defended))
 
     def test_duplicate_after_first_batch_rolls_back_results_and_parameters(self):
         from map.models import ModelParameterSet
@@ -124,7 +139,7 @@ class JamaicaETLTests(TestCase):
         from networks_to_db import reload_features
         scenario = HazardScenario.for_values('fluvial', 'damages_expected', {'rcp': '4.5', 'epoch': 2050})
         DamagesExpected.objects.create(feature=self.feature, scenario=scenario,
-                                       protection_standard=0, ead_mean=5)
+                                       ead_mean=5)
         replacement = Feature(id=10, string_id='updated', layer_id='roads', properties={}, geom=Point(3, 4, srid=4326))
         reload_features([replacement], ['roads'])
         self.assertEqual(DamagesExpected.objects.get().ead_mean, 5)

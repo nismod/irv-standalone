@@ -1,10 +1,7 @@
 import { Stack } from '@mui/material';
 import { ParamDropdown } from '../controls/ParamDropdown';
 import { ModelParameterControls } from '../model-scenarios/ModelParameterControls';
-import {
-  ModelParameterControl,
-  type NumericControl,
-} from '../model-scenarios/ModelParameterControl';
+import type { NumericControl } from '../model-scenarios/ModelParameterControl';
 import {
   ModelParameters,
   ModelScenario,
@@ -73,15 +70,6 @@ export function FieldSpecControl({
             : undefined
         }
       />
-      {result && model === 'damages_expected' && (
-        <ModelParameterControl
-          title="Protection standard"
-          value={result.protection_standard}
-          options={[...new Set(parameterRows.map((row) => row.protection_standard))]}
-          onChange={(value) => onDimensionChange({ protection_standard: value })}
-          numericControl={numericControl}
-        />
-      )}
       {result && model === 'adaptation' && (
         <>
           <ParamDropdown

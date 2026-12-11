@@ -124,7 +124,6 @@ erDiagram
         bigint id
         bigint scenario_id PK
         bigint feature_id PK
-        int protection_standard PK
         float ead_mean
     }
     DAMAGES_RP {

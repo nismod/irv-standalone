@@ -77,7 +77,7 @@ describe('model scenario query flow', () => {
         ({
           data:
             path.field_group === 'damages_expected'
-              ? [{ hazard: 'fluvial', parameters: { GWL: 2 }, protection_standard: 0 }]
+              ? [{ hazard: 'fluvial', parameters: { GWL: 2 } }]
               : [
                   {
                     hazard: 'fluvial',
@@ -199,13 +199,11 @@ describe('model scenario query flow', () => {
         ...[0, 20].map((SLR) => ({
           hazard: 'coastal',
           parameters: { SLR },
-          protection_standard: 0,
         })),
         ...['fluvial', 'pluvial'].flatMap((hazard) =>
           [2, 3].map((GWL) => ({
             hazard,
             parameters: { GWL },
-            protection_standard: 0,
           })),
         ),
       ],
@@ -235,7 +233,6 @@ describe('model scenario query flow', () => {
     expect(store.get(damagesFieldState).fieldDimensions).toEqual({
       hazard: 'all',
       parameters: { SLR: 20, GWL: 3 },
-      protection_standard: 0,
       hazard_parameters: { coastal: { SLR: 20 }, fluvial: { GWL: 3 }, pluvial: { GWL: 3 } },
     });
     store.set(damageSourceState, ['fluvial', 'pluvial']);
@@ -243,7 +240,6 @@ describe('model scenario query flow', () => {
     expect(store.get(damageScenarioState).selectedHazards).toEqual(['fluvial', 'pluvial']);
     expect(store.get(damagesFieldState).fieldDimensions).toEqual({
       parameters: { GWL: 3 },
-      protection_standard: 0,
       hazard_parameters: { fluvial: { GWL: 3 }, pluvial: { GWL: 3 } },
     });
     store.set(damageSourceState, []);
@@ -253,15 +249,14 @@ describe('model scenario query flow', () => {
     expect(store.get(damagesFieldState).fieldDimensions).toEqual({
       hazard: 'coastal',
       parameters: { SLR: 20 },
-      protection_standard: 0,
     });
   });
 
   it('drops a restricted persisted hazard without selecting a different hazard', async () => {
     vi.spyOn(api, 'mapModelScenariosList').mockResolvedValue({
       data: [
-        { hazard: 'fluvial', parameters: { gwl: 2 }, protection_standard: 0 },
-        { hazard: 'coastal', parameters: { gwl: 4 }, protection_standard: 0 },
+        { hazard: 'fluvial', parameters: { gwl: 2 } },
+        { hazard: 'coastal', parameters: { gwl: 4 } },
       ],
     } as never);
     const store = createStore();
@@ -277,7 +272,7 @@ describe('model scenario query flow', () => {
 
   it('revalidates an active selection when permissions change while the catalogue is cached', async () => {
     const catalogue = vi.spyOn(api, 'mapModelScenariosList').mockResolvedValue({
-      data: [{ hazard: 'coastal', parameters: { gwl: 2 }, protection_standard: 0 }],
+      data: [{ hazard: 'coastal', parameters: { gwl: 2 } }],
     } as never);
     const store = createStore();
     const metadata = hazardsMetadataState as PrimitiveAtom<Record<string, RasterLayer>>;
@@ -506,8 +501,8 @@ describe('model scenario query flow', () => {
     expect(catalog).toHaveBeenCalledWith(expect.objectContaining({ query: { layer: ['roads'] } }));
     resolveCatalog({
       data: [
-        { hazard: 'heat', parameters: { gwl: 2, slr: 0.5 }, protection_standard: 0 },
-        { hazard: 'heat', parameters: { gwl: 4, slr: 1 }, protection_standard: 0 },
+        { hazard: 'heat', parameters: { gwl: 2, slr: 0.5 } },
+        { hazard: 'heat', parameters: { gwl: 4, slr: 1 } },
       ],
     });
     await vi.waitFor(() => expect(store.get(damagesFieldState)).not.toBeNull());
@@ -516,7 +511,6 @@ describe('model scenario query flow', () => {
     expect(store.get(damagesFieldState).fieldDimensions).toEqual({
       hazard: 'heat',
       parameters: { gwl: 4, slr: 1 },
-      protection_standard: 0,
     });
     // A changed asset scope must not reuse the previous scope's result while loading.
     store.set(selectedNetworkLayerIdsState as PrimitiveAtom<string[]>, ['power']);

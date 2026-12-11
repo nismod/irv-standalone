@@ -91,10 +91,6 @@ function getRPDamageObject(d: DamagesRp): RPDamageCell {
   };
 }
 
-function prepareExpectedDamages(expectedDamages: DamagesExpected[]) {
-  return expectedDamages.filter((d) => d.protection_standard === 0).map(getExpectedDamageObject);
-}
-
 function prepareRPDamages(rpDamages: DamagesRp[]) {
   return rpDamages.map(getRPDamageObject);
 }
@@ -200,7 +196,7 @@ function ParameterSelector({
 export const DamagesSection = ({ fd }) => {
   const currency = useAtomValue(mapViewConfig).app.currency;
   const currencySymbol = getCurrencySymbol(currency);
-  const damagesData = useOrderedDamages(prepareExpectedDamages(fd?.damages_expected ?? []));
+  const damagesData = useOrderedDamages((fd?.damages_expected ?? []).map(getExpectedDamageObject));
   const returnPeriodDamagesData = useOrderedRPDamages(
     prepareRPDamages(fd?.damages_return_period ?? []),
   );

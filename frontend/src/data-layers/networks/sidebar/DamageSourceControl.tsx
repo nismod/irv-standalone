@@ -13,15 +13,10 @@ import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 
 import { StateEffectRoot } from '@nismod/irv-lib/recoil/state-effects/StateEffectRoot';
 import { InputSection } from '@nismod/irv-lib/sidebar/ui/InputSection';
-import {
-  damageSourceState,
-  damageTypeState,
-  damageProtectionStandardState,
-} from '@nismod/irv-lib/state/damage-map';
+import { damageSourceState, damageTypeState } from '@nismod/irv-lib/state/damage-map';
 import { damageScenarioState } from '../state/damage-scenarios';
 import { modelParametersState } from '@nismod/irv-lib/model-scenarios/state';
 import { ModelParameterControls } from '@nismod/irv-lib/model-scenarios/ModelParameterControls';
-import { parameterKey } from '@nismod/irv-lib/model-scenarios/scenarios';
 import {
   ModelParameterControl,
   type NumericControl,
@@ -44,7 +39,6 @@ export const DamageSourceControl = ({
   const { catalog, hazards, selectedHazards, rows, result } = useAtomValue(damageScenarioState);
   const [requestedSource, setDamageSource] = useAtom(damageSourceState);
   const setParameters = useSetAtom(modelParametersState('damages_expected'));
-  const setProtection = useSetAtom(damageProtectionStandardState);
   const [damageType, setDamageType] = useAtom(damageTypeState);
   const id = useId();
   const returnPeriods = useAtomValue(damageRasterReturnPeriodsState);
@@ -75,14 +69,6 @@ export const DamageSourceControl = ({
         : allSelected
           ? 'all'
           : '';
-
-  const protectionLevels = [
-    ...new Set(
-      rows
-        .filter((row) => result && parameterKey(row.parameters) === parameterKey(result.parameters))
-        .map((row) => row.protection_standard),
-    ),
-  ];
 
   return (
     <>
@@ -146,15 +132,6 @@ export const DamageSourceControl = ({
                 : undefined
             }
           />
-          {protectionLevels.length > 1 && (
-            <ModelParameterControl
-              title="Protection standard"
-              value={result.protection_standard}
-              options={protectionLevels}
-              onChange={setProtection}
-              numericControl={numericControl}
-            />
-          )}
           {periodGroups.size > 0 && (
             <>
               {[...periodGroups].map(([key, { hazards: labels, value, options }]) => (

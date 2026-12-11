@@ -7,7 +7,6 @@ export interface ModelScenario {
   // Partial totals are scoped solely by hazard_parameters; "all" means every hazard.
   hazard?: string;
   parameters: ModelParameters;
-  protection_standard?: number;
   adaptation_name?: string;
   adaptation_protection_level?: number;
   hazard_parameters?: Record<string, ModelParameters>;
@@ -47,8 +46,6 @@ export function scenariosForHazard(rows: ModelScenario[], hazard: string): Model
     const joined = new Map<string, ModelScenario>();
     for (const combination of combinations) {
       for (const row of candidates) {
-        if (valueKey(combination.protection_standard) !== valueKey(row.protection_standard))
-          continue;
         if (
           Object.entries(row.parameters).some(
             ([key, value]) =>
@@ -62,10 +59,7 @@ export function scenariosForHazard(rows: ModelScenario[], hazard: string): Model
           parameters: { ...combination.parameters, ...row.parameters },
           hazard_parameters: { ...combination.hazard_parameters, [name]: row.parameters },
         };
-        joined.set(
-          stringify([next.parameters, next.protection_standard, next.hazard_parameters]),
-          next,
-        );
+        joined.set(stringify([next.parameters, next.hazard_parameters]), next);
       }
     }
     combinations = [...joined.values()];
@@ -172,7 +166,7 @@ export function selectResult(
   let candidates = rows.filter((row) => parameterKey(row.parameters) === parameterKey(selected));
   // An option change can invalidate the old protection level. Keep the chosen
   // option first, then retain its level only if that combination exists.
-  for (const name of ['adaptation_name', 'adaptation_protection_level', 'protection_standard']) {
+  for (const name of ['adaptation_name', 'adaptation_protection_level'] as const) {
     if (!(name in preferred)) continue;
     const matching = candidates.filter((row) => valueKey(row[name]) === valueKey(preferred[name]));
     if (matching.length) candidates = matching;

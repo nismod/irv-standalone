@@ -551,19 +551,13 @@ class Command(BaseCommand):
                 **result_scopes[(hazard, model_type, parameter_key)],
             }
 
-        for protection, fraction in ((0, 1), (100, 0.6)):
-            pending["damages_expected"].append(
-                DamagesExpected(
-                    **common("damages_expected"),
-                    protection_standard=protection,
-                    **uncertainty(
-                        "ead", None if annual is None else round(annual * fraction, 2)
-                    ),
-                    **uncertainty(
-                        "eael", None if loss is None else round(loss * fraction, 2)
-                    ),
-                )
+        pending["damages_expected"].append(
+            DamagesExpected(
+                **common("damages_expected"),
+                **uncertainty("ead", annual),
+                **uncertainty("eael", loss),
             )
+        )
         for rp, damage in zip(item["return_periods"], damages):
             pending["damages_rp"].append(
                 DamagesRp(
