@@ -1,3 +1,6 @@
+from contextlib import redirect_stdout
+from io import StringIO
+
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import Point
 from django.db import connection
@@ -55,7 +58,13 @@ class HazardScenarioMigrationTests(TransactionTestCase):
         )
 
         executor = MigrationExecutor(connection)
-        executor.migrate(after)
+        progress = StringIO()
+        with redirect_stdout(progress):
+            executor.migrate(after)
+        self.assertIn("Created 3 hazard scenarios", progress.getvalue())
+        self.assertIn("damages_expected: Backfilled 2 rows", progress.getvalue())
+        self.assertIn("damages_rp: Backfilled 1 rows", progress.getvalue())
+        self.assertIn("Building the expected damage scenario index", progress.getvalue())
         migrated = executor.loader.project_state(after).apps
         self.assertEqual(dict(migrated.get_model("map", "Hazard").objects.values_list("code", "presentation_id")), {
             "flood": "flood", "storm": None, "surge": None,

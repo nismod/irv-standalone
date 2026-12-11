@@ -1,3 +1,7 @@
+from contextlib import contextmanager
+from threading import Event, Thread
+from time import monotonic
+
 import django.db.models.deletion
 from django.db import migrations, models
 
@@ -6,9 +10,35 @@ DAMAGE_TABLES = (
     ("damages_expected", "protection_standard"),
     ("damages_rp", "rp"),
 )
+PROGRESS_INTERVAL = 30
+
+
+def report(message):
+    print(f"[map.0037] {message}", flush=True)
+
+
+@contextmanager
+def report_while_running(action):
+    started = monotonic()
+    finished = Event()
+
+    def report_elapsed():
+        while not finished.wait(PROGRESS_INTERVAL):
+            report(f"{action} still running ({monotonic() - started:,.0f}s elapsed)")
+
+    # Keep reporting while PostgreSQL runs a statement or waits for a lock.
+    # The reporter never uses the database connection.
+    reporter = Thread(target=report_elapsed, daemon=True)
+    reporter.start()
+    try:
+        yield
+    finally:
+        finished.set()
+        reporter.join()
 
 
 def backfill_domain_layers(apps, schema_editor):
+    report("Registering existing hazard and exposure layers")
     Hazard = apps.get_model("map", "Hazard")
     ExposureLayer = apps.get_model("map", "ExposureLayer")
     RasterLayer = apps.get_model("map", "RasterLayer")
@@ -37,6 +67,7 @@ def backfill_domain_layers(apps, schema_editor):
 
 def install_damage_keys(apps, schema_editor):
     with schema_editor.connection.cursor() as cursor:
+        report("Finding hazard codes in existing results")
         cursor.execute("""
             INSERT INTO map_hazard (code)
             SELECT hazard FROM damages_expected
@@ -44,22 +75,28 @@ def install_damage_keys(apps, schema_editor):
             UNION SELECT hazard FROM adaptation_cost_benefit
             ON CONFLICT (code) DO NOTHING
         """)
+        report(f"Registered {cursor.rowcount:,} additional hazard codes. Finding damage scenarios")
         cursor.execute("""
             INSERT INTO map_hazardscenario (hazard_id, parameter_set_id)
             SELECT hazard, parameter_set_id FROM damages_expected
             UNION SELECT hazard, parameter_set_id FROM damages_rp
         """)
+        report(f"Created {cursor.rowcount:,} hazard scenarios")
         for table, _ in DAMAGE_TABLES:
+            report(f"{table}: Backfilling scenario references")
             cursor.execute(f"""
                 UPDATE {table} AS result SET scenario_id = scenario.id
                 FROM map_hazardscenario AS scenario
                 WHERE scenario.hazard_id = result.hazard
                     AND scenario.parameter_set_id = result.parameter_set_id
             """)
+            report(f"{table}: Backfilled {cursor.rowcount:,} rows")
 
         # Validate queued FK events before altering the result tables in this transaction.
+        report("Validating scenario foreign keys")
         cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
         for table, dimension in DAMAGE_TABLES:
+            report(f"{table}: Rebuilding the primary key")
             cursor.execute(f"""
                 ALTER TABLE {table}
                     ALTER COLUMN scenario_id SET NOT NULL,
@@ -68,11 +105,13 @@ def install_damage_keys(apps, schema_editor):
                     DROP COLUMN parameter_set_id,
                     ADD PRIMARY KEY (scenario_id, feature_id, {dimension})
             """)
+        report("Building the expected damage scenario index")
 
 
 def restore_damage_keys(apps, schema_editor):
     with schema_editor.connection.cursor() as cursor:
         for table, dimension in DAMAGE_TABLES:
+            report(f"{table}: Restoring legacy columns and the primary key")
             cursor.execute(f"""
                 ALTER TABLE {table} ADD COLUMN hazard varchar(8), ADD COLUMN parameter_set_id bigint;
                 UPDATE {table} AS result
@@ -92,6 +131,18 @@ def restore_damage_keys(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [("map", "0036_rename_infrastructurenode_infrastructuretree")]
+
+    def apply(self, project_state, schema_editor, collect_sql=False):
+        if collect_sql:
+            return super().apply(project_state, schema_editor, collect_sql=True)
+        with report_while_running("Upgrade"):
+            return super().apply(project_state, schema_editor)
+
+    def unapply(self, project_state, schema_editor, collect_sql=False):
+        if collect_sql:
+            return super().unapply(project_state, schema_editor, collect_sql=True)
+        with report_while_running("Rollback"):
+            return super().unapply(project_state, schema_editor)
 
     operations = [
         migrations.CreateModel(
