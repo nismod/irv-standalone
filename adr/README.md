@@ -18,3 +18,4 @@ records.
 - [0004: IRV library ESM package](0004-irv-library-esm-package.md)
 - [0005: Domain layers and hazard scenarios](0005-domain-layers-and-hazard-scenarios.md)
 - [0006: Undefended expected damage](0006-undefended-expected-damage.md)
+- [0007: Protection standard as a model parameter](0007-protection-standard-model-parameter.md)

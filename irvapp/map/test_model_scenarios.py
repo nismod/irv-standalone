@@ -247,11 +247,11 @@ class ModelScenarioTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.client.get("/map/features/sorted-by/damages_expected", query).status_code, 400)
 
-    def test_only_zero_is_accepted_as_a_legacy_protection_standard(self):
+    def test_rejects_protection_standard_as_a_result_dimension(self):
         feature = self.features[0]
         parameters = {"GWL": 2}
         self.damage(feature, parameters)
-        for standard, status in ((0, 200), (100, 400)):
+        for standard in (0, 100, None, "0"):
             with self.subTest(standard=standard):
                 query = {"layer": "roads", "field": "ead_mean", "dimensions": json.dumps({
                     "hazard": "flood", "parameters": parameters, "protection_standard": standard,
@@ -260,9 +260,38 @@ class ModelScenarioTests(TestCase):
                     "/map/attributes/damages_expected?" + urlencode(query),
                     {"ids": [feature.pk]}, format="json",
                 )
-                self.assertEqual(response.status_code, status)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("protection_standard", response.json())
                 sorted_response = self.client.get("/map/features/sorted-by/damages_expected", query)
-                self.assertEqual(sorted_response.status_code, status)
-                if standard == 0:
-                    self.assertEqual(response.json()[str(feature.pk)], 10)
-                    self.assertEqual(sorted_response.json()["items"][0]["value"], 10)
+                self.assertEqual(sorted_response.status_code, 400)
+                self.assertIn("protection_standard", sorted_response.json())
+
+    def test_protection_standard_is_an_ordinary_model_parameter(self):
+        feature = self.features[0]
+        scenarios = [
+            ({"rcp": "4.5", "epoch": 2050, "protection_standard": standard}, amount)
+            for standard, amount in ((0, 10), (100, 3))
+        ]
+        for parameters, amount in scenarios:
+            self.damage(feature, parameters, amount=amount)
+
+        catalogue = self.client.get("/map/model-scenarios/damages_expected", {"layer": "roads"})
+        self.assertEqual(catalogue.status_code, 200)
+        self.assertCountEqual(catalogue.json(), [
+            {"hazard": "flood", "parameters": parameters} for parameters, _ in scenarios
+        ])
+
+        for parameters, amount in scenarios:
+            with self.subTest(parameters=parameters):
+                query = {"layer": "roads", "field": "ead_mean", "dimensions": json.dumps({
+                    "hazard": "flood", "parameters": parameters,
+                })}
+                response = self.client.post(
+                    "/map/attributes/damages_expected?" + urlencode(query),
+                    {"ids": [feature.pk]}, format="json",
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()[str(feature.pk)], amount)
+                sorted_response = self.client.get("/map/features/sorted-by/damages_expected", query)
+                self.assertEqual(sorted_response.status_code, 200)
+                self.assertEqual(sorted_response.json()["items"][0]["value"], amount)

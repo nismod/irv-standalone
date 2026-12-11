@@ -153,6 +153,11 @@ upgrade to retain the defended variants. Apply the migration while the app
 and ETL writers are paused, then release the matching backend and frontend.
 See [ADR 0006](adr/0006-undefended-expected-damage.md) for the decision.
 
+Expected-damage requests reject `protection_standard` as a top-level result
+dimension, including the value `0`. Models that vary by protection standard
+can include it in `parameters`, like `epoch` or `rcp`. See
+[ADR 0007](adr/0007-protection-standard-model-parameter.md).
+
 The first time that you run the Django app, the backend database will be empty.
 The next step runs `pg_restore` to load data to the database from a backup.
 This runs `pg_restore` on the host against the database running in
