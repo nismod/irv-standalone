@@ -11,6 +11,7 @@ from django.db import connection, transaction
 from django.db.models import Q
 
 from map.model_parameters import canonical_parameter_key
+from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS, SYNTHETIC_QUANTILE_FACTORS
 from map.models import (
     AdaptationCostBenefit,
     DamagesExpected,
@@ -128,6 +129,13 @@ def uncertainty(prefix, mean):
         f"{prefix}_amin": None if mean is None else round(mean * 0.7, 2),
         f"{prefix}_mean": mean,
         f"{prefix}_amax": None if mean is None else round(mean * 1.3, 2),
+    }
+
+
+def synthetic_quantiles(amount):
+    return {
+        field: None if amount is None else round(amount * factor, 2)
+        for field, factor in zip(DAMAGE_QUANTILE_FIELDS, SYNTHETIC_QUANTILE_FACTORS)
     }
 
 
@@ -539,7 +547,7 @@ class Command(BaseCommand):
         pending["damages_expected"].append(
             DamagesExpected(
                 **common("damages_expected"),
-                **uncertainty("ead", annual),
+                **synthetic_quantiles(annual),
                 **uncertainty("eael", loss),
             )
         )
@@ -549,7 +557,7 @@ class Command(BaseCommand):
                     **common("damages_rp"),
                     rp=rp,
                     exposure=None if damage is None else (0 if damage == 0 else 1),
-                    **uncertainty("damage", damage),
+                    **synthetic_quantiles(damage),
                     **uncertainty(
                         "loss", None if damage is None else round(damage * 0.35, 2)
                     ),

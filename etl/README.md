@@ -110,6 +110,21 @@ model and its ETL target have been removed. The migrated workflow has not yet
 been rehearsed with representative Jamaica files or a staging database. Do not
 use it on production until that validation is complete.
 
+Direct-damage inputs require precomputed P05, P25, P50, P75, and P95. Expected
+damage uses `EAD_undefended_q05` through `EAD_undefended_q95`. Return-period damage uses `_q05`
+through `_q95` on each existing hazard, return-period, RCP, epoch, and confidence
+column prefix. Supply five finite, ordered, nonnegative amounts per estimated
+row. An unestimated result uses five nulls and explicitly sets the corresponding
+`EAD_undefended_estimated` or `_estimated` boolean to `false`. Five nulls with
+no flag mark an absent result. The exposure and economic-loss inputs use their
+existing formats. Derive the quantiles upstream from the modelled distribution.
+
+For the one-time backfill, a row-oriented Parquet file can also supply other
+model dimensions. Provide `uid`, `hazard`, `parameters` as a JSON object
+encoded in a string column, and `damage_q05` through `damage_q95`. Return-period
+files also require `rp`. Use `estimated=false` with five nulls for explicitly
+unestimated rows.
+
 Create the environment from the `etl` directory with
 `micromamba create -f environment.yml`, activate it, and apply the application
 migrations with `python ../irvapp/manage.py migrate`. Check the database and

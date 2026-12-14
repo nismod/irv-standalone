@@ -1,6 +1,7 @@
 import { FieldSpec, FormatConfig } from '@nismod/irv-lib/data-map/view-layers';
 import { isNullish, numFormat, numFormatFinancial, paren } from '@nismod/irv-lib/helpers';
 import startCase from 'lodash/startCase';
+import { damageQuantileLabel } from './damage-quantiles';
 
 type HazardsMetadata = Record<string, { label: string }>;
 
@@ -8,21 +9,19 @@ function getSourceLabel(
   fieldDimensions: FieldSpec['fieldDimensions'],
   hazardsMetadata: HazardsMetadata,
 ) {
-  const eadSource = String(fieldDimensions.hazard);
-  if (eadSource === 'all') return 'All Hazards';
-  if (fieldDimensions.hazard == null) {
-    const selected = Object.keys(fieldDimensions.hazard_parameters ?? {});
-    return selected.length
-      ? selected.map((hazard) => hazardsMetadata[hazard]?.label ?? hazard).join(' + ')
-      : 'All Hazards';
-  }
-
-  return hazardsMetadata[eadSource]?.label ?? eadSource;
+  const hazard = fieldDimensions.hazard;
+  return typeof hazard === 'string' ? (hazardsMetadata[hazard]?.label ?? hazard) : undefined;
 }
 
-function getDamageTypeLabel(field: string) {
-  if (field === 'ead_mean') return 'Direct Damages';
-  else if (field === 'eael_mean') return 'Economic Losses';
+function getDamageLabel(field: string, source?: string) {
+  const statistic = damageQuantileLabel(field);
+  const label = statistic
+    ? 'Direct Damages'
+    : field === 'eael_mean'
+      ? 'Economic Losses'
+      : undefined;
+  const context = [source, statistic].filter(Boolean).join(', ');
+  return label && (context ? `${label} (${context})` : label);
 }
 
 function formatDamageValue(value: number, { unit }: FieldSpec) {
@@ -32,7 +31,7 @@ function formatDamageValue(value: number, { unit }: FieldSpec) {
 }
 
 const DAMAGES_EXPECTED_LEGEND_FORMAT: FormatConfig = {
-  getDataLabel: ({ field }) => getDamageTypeLabel(field),
+  getDataLabel: ({ field }) => getDamageLabel(field),
   getValueFormatted: formatDamageValue,
 };
 
@@ -84,10 +83,8 @@ export function createAssetDataFormats(
     damages_expected: {
       default: {
         getDataLabel: (colorField) => {
-          const variableLabel = getDamageTypeLabel(colorField.field);
           const sourceLabel = getSourceLabel(colorField.fieldDimensions, hazardsMetadata);
-
-          return `${variableLabel} (${sourceLabel})`;
+          return getDamageLabel(colorField.field, sourceLabel);
         },
         getValueFormatted: formatDamageValue,
       },

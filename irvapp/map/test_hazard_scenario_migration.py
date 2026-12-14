@@ -8,13 +8,23 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 from rest_framework.test import APIClient
 
+from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS
+
+
+def restore_schema_without_damage_fixtures():
+    with connection.cursor() as cursor:
+        cursor.execute("DELETE FROM damages_expected")
+        cursor.execute("DELETE FROM damages_rp")
+    executor = MigrationExecutor(connection)
+    executor.migrate(executor.loader.graph.leaf_nodes())
+
 
 class HazardScenarioMigrationTests(TransactionTestCase):
     def test_existing_layers_and_results_survive_the_migration(self):
         before = [("map", "0036_rename_infrastructurenode_infrastructuretree")]
         after = [("map", "0037_domain_layers_and_hazard_scenarios")]
         executor = MigrationExecutor(connection)
-        self.addCleanup(lambda: MigrationExecutor(connection).migrate(executor.loader.graph.leaf_nodes()))
+        self.addCleanup(restore_schema_without_damage_fixtures)
         executor.migrate(before)
         apps = executor.loader.project_state(before).apps
         Dataset = apps.get_model("map", "Dataset")
@@ -77,13 +87,31 @@ class HazardScenarioMigrationTests(TransactionTestCase):
                              .values_list("hazard_id", flat=True)), {"flood", "storm"})
         self.assertTrue(migrated.get_model("map", "AdaptationCostBenefit").objects.filter(id=adaptation.id).exists())
 
-        MigrationExecutor(connection).migrate(executor.loader.graph.leaf_nodes())
+        MigrationExecutor(connection).migrate(before)
+        restored = LegacyExpected.objects.get(id=storm.id)
+        self.assertEqual((restored.hazard, restored.parameter_set_id, restored.ead_mean),
+                         ("storm", parameters["damages_expected"].pk, 20))
+
+        staging = [("map", "0041_add_damage_quantiles")]
+        executor = MigrationExecutor(connection)
+        executor.migrate(staging)
+        expanded = executor.loader.project_state(staging).apps
+        for name, result, amount in (
+            ("DamagesExpected", expected, 10),
+            ("DamagesExpected", storm, 20),
+            ("DamagesRp", period, 30),
+        ):
+            expanded.get_model("map", name).objects.filter(id=result.id).update(
+                quantiles_loaded=True, **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, amount)
+            )
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
         client = APIClient()
         client.force_authenticate(get_user_model().objects.create_superuser(username="migration-reader"))
         for route, result, hazard, measure, value in (
-            ("damages-expected", expected, "flood", "ead_mean", 10),
-            ("damages-expected", storm, "storm", "ead_mean", 20),
-            ("damages-rp", period, "flood", "damage_mean", 30),
+            ("damages-expected", expected, "flood", "damage_q50", 10),
+            ("damages-expected", storm, "storm", "damage_q50", 20),
+            ("damages-rp", period, "flood", "damage_q50", 30),
         ):
             response = client.get(f"/map/{route}/{result.id}")
             self.assertEqual(response.status_code, 200)
@@ -92,18 +120,12 @@ class HazardScenarioMigrationTests(TransactionTestCase):
             self.assertEqual(payload["parameters"], {"gwl": 2})
             self.assertNotIn("scenario", payload)
 
-        MigrationExecutor(connection).migrate(before)
-        restored = LegacyExpected.objects.get(id=storm.id)
-        self.assertEqual((restored.hazard, restored.parameter_set_id, restored.ead_mean),
-                         ("storm", parameters["damages_expected"].pk, 20))
-
-
 class ExpectedDamageProtectionMigrationTests(TransactionTestCase):
     def test_rejects_defended_only_pairs_and_preserves_undefended_results_on_retry(self):
         before = [("map", "0037_domain_layers_and_hazard_scenarios")]
         after = [("map", "0038_remove_expected_damage_protection_standard")]
         executor = MigrationExecutor(connection)
-        self.addCleanup(lambda: MigrationExecutor(connection).migrate(executor.loader.graph.leaf_nodes()))
+        self.addCleanup(restore_schema_without_damage_fixtures)
         executor.migrate(before)
         apps = executor.loader.project_state(before).apps
         identity = apps.get_model("map", "LayerIdentity").objects.create(id="roads", kind="feature")

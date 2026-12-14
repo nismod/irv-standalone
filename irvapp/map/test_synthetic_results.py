@@ -10,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
+from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS
 from map.management.commands.seed_synthetic_results import Command, RESULT_MODELS
 from map.models import (
     AdaptationCostBenefit,
@@ -168,11 +169,11 @@ class SyntheticResultsTests(TestCase):
         self.assertFalse(
             DamagesExpected.objects.filter(feature=self.other_feature).exists()
         )
-        self.assertTrue(DamagesExpected.objects.filter(ead_mean=0).exists())
-        self.assertTrue(DamagesExpected.objects.filter(ead_mean__isnull=True).exists())
-        for row in DamagesExpected.objects.exclude(ead_mean__isnull=True):
-            self.assertLessEqual(row.ead_amin, row.ead_mean)
-            self.assertLessEqual(row.ead_mean, row.ead_amax)
+        self.assertTrue(DamagesExpected.objects.filter(damage_q50=0).exists())
+        self.assertTrue(DamagesExpected.objects.filter(damage_q50__isnull=True).exists())
+        for row in DamagesExpected.objects.exclude(damage_q50__isnull=True):
+            self.assertLessEqual(row.damage_q05, row.damage_q50)
+            self.assertLessEqual(row.damage_q50, row.damage_q95)
         self.assertFalse(
             AdaptationCostBenefit.objects.filter(adaptation_cost__lte=0).exists()
         )
@@ -229,11 +230,11 @@ class SyntheticResultsTests(TestCase):
                 hazard=Hazard.objects.create(code="fluvial"), parameter_set=existing_parameters,
             ),
             feature=self.features[0],
-            ead_mean=777,
+            **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 777),
         )
         self.seed()
         imported.refresh_from_db()
-        self.assertEqual(imported.ead_mean, 777)
+        self.assertEqual(imported.damage_q50, 777)
         self.assertNotIn(
             imported.id, SyntheticDataRun.objects.get().result_ids["damages_expected"]
         )
@@ -243,7 +244,7 @@ class SyntheticResultsTests(TestCase):
         additional = DamagesExpected.objects.create(
             scenario=HazardScenario.objects.get(hazard_id="fluvial", parameter_set=generated_parameters),
             feature=self.other_feature,
-            ead_mean=888,
+            **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 888),
         )
         self.seed("--clear")
         self.assertEqual(
@@ -342,7 +343,7 @@ class SyntheticResultsTests(TestCase):
         imported = DamagesExpected.objects.create(
             scenario=HazardScenario.for_values("fluvial", "damages_expected", {"GWL": 0.75}),
             feature=self.features[0],
-            ead_mean=777,
+            **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 777),
         )
         with patch(
             "map.management.commands.seed_synthetic_results.FULL_BATCH_SIZE", 5
@@ -374,8 +375,8 @@ class SyntheticResultsTests(TestCase):
         self.assertEqual(
             DamagesExpected.objects.values("feature_id").distinct().count(), 12
         )
-        self.assertTrue(DamagesExpected.objects.filter(ead_mean__isnull=True).exists())
-        self.assertTrue(DamagesExpected.objects.filter(ead_mean=0).exists())
+        self.assertTrue(DamagesExpected.objects.filter(damage_q50__isnull=True).exists())
+        self.assertTrue(DamagesExpected.objects.filter(damage_q50=0).exists())
         self.assertEqual(
             set(
                 AdaptationCostBenefit.objects.values_list(
@@ -384,13 +385,13 @@ class SyntheticResultsTests(TestCase):
             ),
             {self.features[index].id for index in (0, 5, 10)},
         )
-        for row in DamagesExpected.objects.exclude(ead_mean__isnull=True).exclude(
+        for row in DamagesExpected.objects.exclude(damage_q50__isnull=True).exclude(
             id=imported.id
         ):
-            self.assertLessEqual(row.ead_amin, row.ead_mean)
-            self.assertLessEqual(row.ead_mean, row.ead_amax)
+            self.assertLessEqual(row.damage_q05, row.damage_q50)
+            self.assertLessEqual(row.damage_q50, row.damage_q95)
         imported.refresh_from_db()
-        self.assertEqual(imported.ead_mean, 777)
+        self.assertEqual(imported.damage_q50, 777)
         self.seed("--clear")
         self.assertEqual(
             list(DamagesExpected.objects.values_list("id", flat=True)), [imported.id]
@@ -400,8 +401,8 @@ class SyntheticResultsTests(TestCase):
 
     def imported_results(self):
         dimensions = {
-            "damages_expected": {"ead_mean": 777},
-            "damages_rp": {"rp": 100, "damage_mean": 777},
+            "damages_expected": dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 777),
+            "damages_rp": {"rp": 100, **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 777)},
             "adaptation": {
                 "adaptation_name": "Imported option",
                 "adaptation_protection_level": 100,
@@ -520,7 +521,7 @@ class SyntheticResultsTests(TestCase):
         self.assertEqual([row["parameters"] for row in rows], [{"GWL": 0.75}, {"GWL": 2}])
         query = {
             "layer": "roads",
-            "field": "ead_mean",
+            "field": "damage_q50",
             "dimensions": '{"hazard":"fluvial","parameters":{"GWL":0.75}}',
         }
 
@@ -533,7 +534,7 @@ class SyntheticResultsTests(TestCase):
         self.assertGreater(response.json()[str(self.features[0].id)], 0)
         response = client.get("/map/features/sorted-by/damages_expected", query)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["total"], 12)
+        self.assertEqual(response.json()["total"], 11)
         protector = self.features[0].id
         response = client.get(
             "/map/features/" + str(protector) + "/protected-by",

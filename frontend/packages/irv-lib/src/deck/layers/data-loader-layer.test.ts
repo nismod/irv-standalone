@@ -16,7 +16,7 @@ describe('tile attribute loading', () => {
     vi.mocked(mapAttributesCreate).mockResolvedValue({ data: { 123: 10, 456: 20 } } as never);
     const loader = new DataLoader('tile-test', 'roads', {
       fieldGroup: 'damages_expected',
-      field: 'ead_mean',
+      field: 'damage_q50',
       fieldDimensions: { hazard: 'all', parameters: { gwl: 2 } },
     });
     dataLoaderLayer(

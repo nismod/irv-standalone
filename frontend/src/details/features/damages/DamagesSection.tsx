@@ -7,6 +7,7 @@ import { DamagesExpected, DamagesRp } from '@nismod/irv-lib/api-client';
 import { downloadFile, getCurrencySymbol, titleCase, unique } from '@nismod/irv-lib/helpers';
 import { useSelect } from '@nismod/irv-lib/hooks/use-select';
 import { useMemo } from 'react';
+import { damageQuantileFields, type DamageQuantiles } from 'data-layers/assets/damage-quantiles';
 import { DamageTable } from './DamageTable';
 import { RPDamageTable } from './RPDamageTable';
 import { ExpectedDamageChart } from './ExpectedDamageChart';
@@ -34,60 +35,41 @@ function csv(rows: unknown[][]) {
   return rows.map((row) => row.map(csvCell).join(',')).join('\n');
 }
 
-interface ExpectedDamageCell {
+interface ExpectedDamageCell extends DamageQuantiles {
   key: string;
   hazard: string;
   parameters: ModelParameters;
-  ead_mean: number;
-  ead_amin: number;
-  ead_amax: number;
-  eael_mean: number;
-  eael_amin: number;
-  eael_amax: number;
+  eael_mean?: number | null;
+  eael_amin?: number | null;
+  eael_amax?: number | null;
 }
 function getExpectedDamageObject(d: DamagesExpected): ExpectedDamageCell {
   const parameters = d.parameters as Record<string, unknown>;
   return {
+    ...d,
     key: `${d.hazard}__${JSON.stringify(parameters)}`,
-    hazard: d.hazard,
     parameters,
-    ead_mean: d.ead_mean,
-    ead_amin: d.ead_amin,
-    ead_amax: d.ead_amax,
-    eael_mean: d.eael_mean,
-    eael_amin: d.eael_amin,
-    eael_amax: d.eael_amax,
   };
 }
 
-interface RPDamageCell {
+interface RPDamageCell extends DamageQuantiles {
   key: string;
   hazard: string;
   parameters: ModelParameters;
   rp: number;
   probability: number;
-  damage_mean: number;
-  damage_amin: number;
-  damage_amax: number;
-  loss_mean: number;
-  loss_amin: number;
-  loss_amax: number;
+  loss_mean?: number | null;
+  loss_amin?: number | null;
+  loss_amax?: number | null;
 }
 
 function getRPDamageObject(d: DamagesRp): RPDamageCell {
   const parameters = d.parameters as Record<string, unknown>;
   return {
+    ...d,
     key: `${d.hazard}__${JSON.stringify(parameters)}__rp_${d.rp}`,
-    hazard: d.hazard,
     parameters,
-    rp: d.rp,
     probability: 1 / d.rp,
-    damage_mean: d.damage_mean,
-    damage_amin: d.damage_amin,
-    damage_amax: d.damage_amax,
-    loss_mean: d.loss_mean,
-    loss_amin: d.loss_amin,
-    loss_amax: d.loss_amax,
   };
 }
 
@@ -111,25 +93,14 @@ function useOrderedRPDamages(damages: RPDamageCell[]) {
   );
 }
 
-function makeDamagesCsv(damages: ExpectedDamageCell[]) {
+export function makeDamagesCsv(damages: ExpectedDamageCell[]) {
   const parameterNames = unique(damages.flatMap((damage) => Object.keys(damage.parameters)));
   return csv([
-    [
-      'hazard',
-      ...parameterNames,
-      'ead_mean',
-      'ead_amin',
-      'ead_amax',
-      'eael_mean',
-      'eael_amin',
-      'eael_amax',
-    ],
+    ['hazard', ...parameterNames, ...damageQuantileFields, 'eael_mean', 'eael_amin', 'eael_amax'],
     ...damages.map((d) => [
       d.hazard,
       ...parameterNames.map((name) => d.parameters[name]),
-      d.ead_mean,
-      d.ead_amin,
-      d.ead_amax,
+      ...damageQuantileFields.map((field) => d[field]),
       d.eael_mean,
       d.eael_amin,
       d.eael_amax,
@@ -137,16 +108,14 @@ function makeDamagesCsv(damages: ExpectedDamageCell[]) {
   ]);
 }
 
-function makeRPDamagesCsv(damages: RPDamageCell[]) {
+export function makeRPDamagesCsv(damages: RPDamageCell[]) {
   const parameterNames = unique(damages.flatMap((damage) => Object.keys(damage.parameters)));
   return csv([
     [
       'hazard',
       ...parameterNames,
       'rp',
-      'damage_mean',
-      'damage_amin',
-      'damage_amax',
+      ...damageQuantileFields,
       'loss_mean',
       'loss_amin',
       'loss_amax',
@@ -155,9 +124,7 @@ function makeRPDamagesCsv(damages: RPDamageCell[]) {
       d.hazard,
       ...parameterNames.map((name) => d.parameters[name]),
       d.rp,
-      d.damage_mean,
-      d.damage_amin,
-      d.damage_amax,
+      ...damageQuantileFields.map((field) => d[field]),
       d.loss_mean,
       d.loss_amin,
       d.loss_amax,
@@ -287,9 +254,8 @@ export const DamagesSection = ({ fd }) => {
                 data={{
                   table: selectedData,
                 }}
-                field="ead_mean"
-                field_min="ead_amin"
-                field_max="ead_amax"
+                field="damage_q50"
+                quantiles
                 field_title={`EAD (${currencySymbol})`}
                 xField={expectedDimensions.x ? parameterField(expectedDimensions.x) : 'hazard'}
                 xTitle={expectedDimensions.x ? parameterLabel(expectedDimensions.x) : null}
@@ -384,7 +350,8 @@ export const DamagesSection = ({ fd }) => {
                 data={{
                   table: selectedRPData,
                 }}
-                field_key="damage_mean"
+                field_key="damage_q50"
+                quantiles
                 field_title={`Damage (${currencySymbol})`}
                 seriesField={rpDimensions.series ? parameterField(rpDimensions.series) : undefined}
                 seriesTitle={rpDimensions.series ? parameterLabel(rpDimensions.series) : null}

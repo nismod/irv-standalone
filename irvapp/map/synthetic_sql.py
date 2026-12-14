@@ -4,6 +4,8 @@ import json
 
 from django.db import connection
 
+from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS, SYNTHETIC_QUANTILE_FACTORS
+
 
 def insert_fixtures(model, model_type, features, scenarios, seed, adaptations):
     """Insert a feature batch and return exact, compact ownership intervals.
@@ -24,8 +26,8 @@ def insert_fixtures(model, model_type, features, scenarios, seed, adaptations):
         ],
     }[model_type]
     means = {
-        "damages_expected": ["ead", "eael"],
-        "damages_rp": ["damage", "loss"],
+        "damages_expected": ["eael"],
+        "damages_rp": ["loss"],
         "adaptation": ["avoided_ead", "avoided_eael"],
     }[model_type]
     key_columns = ["scenario_id", "feature_id"]
@@ -33,6 +35,10 @@ def insert_fixtures(model, model_type, features, scenarios, seed, adaptations):
         key_columns = ["parameter_set_id", "feature_id", "hazard"]
     columns = [*key_columns, *dimensions]
     expressions = list(columns)
+    if model_type != "adaptation":
+        damage = "ead" if model_type == "damages_expected" else "damage"
+        columns.extend(DAMAGE_QUANTILE_FIELDS)
+        expressions.extend(f"round(({damage} * {factor})::numeric, 2)" for factor in SYNTHETIC_QUANTILE_FACTORS)
     for name in means:
         columns.extend([name + "_amin", name + "_mean", name + "_amax"])
         expressions.extend(

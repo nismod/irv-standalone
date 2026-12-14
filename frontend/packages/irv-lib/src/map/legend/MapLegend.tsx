@@ -7,16 +7,11 @@ import { viewLayersFlatState } from '../../state/layers/view-layers';
 import { MobileTabContentWatcher } from '../layouts/tab-has-content';
 
 interface MapLegendProps {
-  currentHazard?: string | string[];
+  currentHazard?: string | null;
 }
 
 export const MapLegend: FC<MapLegendProps> = ({ currentHazard }) => {
   const viewLayers = useAtomValue(viewLayersFlatState);
-  const damageHazard = Array.isArray(currentHazard)
-    ? currentHazard.length === 1
-      ? currentHazard[0]
-      : 'all'
-    : currentHazard;
 
   const rasterViewLayers = [];
 
@@ -36,7 +31,7 @@ export const MapLegend: FC<MapLegendProps> = ({ currentHazard }) => {
         // Skip damage legends that don't match the current hazard selection
         if (colorMap.fieldSpec.fieldGroup === 'damages_expected') {
           const layerHazard = colorMap.fieldSpec.fieldDimensions?.hazard;
-          if (layerHazard && layerHazard !== damageHazard) {
+          if (layerHazard && layerHazard !== currentHazard) {
             return;
           }
         }

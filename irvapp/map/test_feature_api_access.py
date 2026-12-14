@@ -7,6 +7,7 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
+from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS
 from map.models import (
     AdaptationCostBenefit, DamagesExpected, DamagesRp, Dataset, Feature,
     FeatureLayer, Hazard, HazardScenario, LayerIdentity, ModelParameterSet, RasterLayer,
@@ -38,7 +39,7 @@ class FeatureAPIAccessTests(TestCase):
             self.features[name] = feature
             params = {"scenario": name}
             self.damages[name] = DamagesExpected.objects.create(
-                feature=feature, ead_mean=10,
+                feature=feature, **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 10),
                 scenario=HazardScenario.for_values("flood", "damages_expected", params),
             )
             self.rp[name] = DamagesRp.objects.create(
@@ -76,11 +77,11 @@ class FeatureAPIAccessTests(TestCase):
         self.assertEqual(rows, [])
         params = {"scenario": "restricted"}
         dimensions = {"hazard": "flood", "parameters": params}
-        query = {"layer": "restricted", "field": "ead_mean", "dimensions": json.dumps(dimensions)}
+        query = {"layer": "restricted", "field": "damage_q50", "dimensions": json.dumps(dimensions)}
         sorted_response = self.client.get("/map/features/sorted-by/damages_expected", query)
         self.assertEqual(sorted_response.json()["items"], [])
         lookup = self.client.post("/map/attributes/damages_expected", {"ids": [self.features['restricted'].id]}, format="json", QUERY_STRING=(
-            "layer=restricted&field=ead_mean&dimensions=" + json.dumps(dimensions)
+            "layer=restricted&field=damage_q50&dimensions=" + json.dumps(dimensions)
         ))
         self.assertIsNone(lookup.json()[str(self.features['restricted'].id)])
         response = self.client.get("/map/features/123/protected-by", {"parameters": json.dumps(params)})
@@ -161,7 +162,7 @@ class FeatureAPIAccessTests(TestCase):
             label='Coast', quantity='depth', unit='m', stacking_order=0, display_order=0)
         params = {'scenario': 'coastal-only'}
         result = DamagesExpected.objects.create(
-            feature=self.features['allowed'], ead_mean=7,
+            feature=self.features['allowed'], **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 7),
             scenario=HazardScenario.for_values('coastal', 'damages_expected', params),
         )
         adaptation = AdaptationCostBenefit.objects.create(
@@ -170,7 +171,7 @@ class FeatureAPIAccessTests(TestCase):
             parameter_set=ModelParameterSet.for_values('adaptation', params),
         )
         dimensions = {'hazard': 'coastal', 'parameters': params}
-        query = {'layer': 'allowed', 'field': 'ead_mean', 'dimensions': json.dumps(dimensions)}
+        query = {'layer': 'allowed', 'field': 'damage_q50', 'dimensions': json.dumps(dimensions)}
         self.assertEqual(self.client.get(f'/map/damages-expected/{result.id}').status_code, 404)
         self.assertEqual(self.client.get(f'/map/adaptation-cost-benefits/{adaptation.id}').status_code, 404)
         self.assertNotIn('coastal', [row['hazard'] for row in self.client.get('/map/model-scenarios/damages_expected').json()])
@@ -178,7 +179,7 @@ class FeatureAPIAccessTests(TestCase):
         self.assertEqual(self.client.get('/map/features/123/protected-by', {'parameters': json.dumps(params)}).json(), [])
         self.assertEqual(self.client.get('/map/features/sorted-by/damages_expected', query).json()['items'], [])
         response = self.client.post('/map/attributes/damages_expected', {'ids': [self.features['allowed'].id]},
-            format='json', QUERY_STRING='layer=allowed&field=ead_mean&dimensions=' + json.dumps(dimensions))
+            format='json', QUERY_STRING='layer=allowed&field=damage_q50&dimensions=' + json.dumps(dimensions))
         self.assertIsNone(response.json()[str(self.features['allowed'].id)])
         self.user.groups.add(group)
         self.assertEqual(self.client.get(f'/map/damages-expected/{result.id}').status_code, 200)

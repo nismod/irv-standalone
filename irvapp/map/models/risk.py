@@ -4,6 +4,7 @@ from django.contrib.gis.db import models
 from django.db.models import BigIntegerField, Func
 from django.db.models.lookups import Exact
 
+from map.damage_quantiles import damage_quantiles_constraint
 from map.model_parameters import canonical_parameter_key
 
 from .core import Feature, Hazard
@@ -136,15 +137,18 @@ class DamagesExpected(models.Model):
     )
     feature = models.ForeignKey(Feature, models.CASCADE)
     scenario = models.ForeignKey(HazardScenario, models.PROTECT, db_index=False)
-    ead_amin = models.FloatField(blank=True, null=True)
-    ead_mean = models.FloatField(blank=True, null=True)
-    ead_amax = models.FloatField(blank=True, null=True)
+    damage_q05 = models.FloatField(blank=True, null=True)
+    damage_q25 = models.FloatField(blank=True, null=True)
+    damage_q50 = models.FloatField(blank=True, null=True)
+    damage_q75 = models.FloatField(blank=True, null=True)
+    damage_q95 = models.FloatField(blank=True, null=True)
     eael_amin = models.FloatField(blank=True, null=True)
     eael_mean = models.FloatField(blank=True, null=True)
     eael_amax = models.FloatField(blank=True, null=True)
 
     class Meta:
         db_table = "damages_expected"
+        constraints = [damage_quantiles_constraint(db_table)]
 
 
 class DamagesRp(models.Model):
@@ -159,12 +163,15 @@ class DamagesRp(models.Model):
     scenario = models.ForeignKey(HazardScenario, models.PROTECT, db_index=False)
     rp = models.IntegerField()
     exposure = models.FloatField(blank=True, null=True)
-    damage_amin = models.FloatField(blank=True, null=True)
-    damage_mean = models.FloatField(blank=True, null=True)
-    damage_amax = models.FloatField(blank=True, null=True)
+    damage_q05 = models.FloatField(blank=True, null=True)
+    damage_q25 = models.FloatField(blank=True, null=True)
+    damage_q50 = models.FloatField(blank=True, null=True)
+    damage_q75 = models.FloatField(blank=True, null=True)
+    damage_q95 = models.FloatField(blank=True, null=True)
     loss_amin = models.FloatField(blank=True, null=True)
     loss_mean = models.FloatField(blank=True, null=True)
     loss_amax = models.FloatField(blank=True, null=True)
 
     class Meta:
         db_table = "damages_rp"
+        constraints = [damage_quantiles_constraint(db_table)]

@@ -6,11 +6,17 @@ import { mapViewConfig } from '@nismod/irv-lib/state/map-view/map-view-config';
 import { FieldSpec } from '@nismod/irv-lib/data-map/view-layers';
 
 import { FieldSpecControl } from '@nismod/irv-lib/asset-list/FieldSpecControl';
+import { ParamDropdown } from '@nismod/irv-lib/controls/ParamDropdown';
 import { SortedAssetTable } from '@nismod/irv-lib/asset-list/SortedAssetTable';
 import { LayerSpec, ListFeature } from '@nismod/irv-lib/asset-list/use-sorted-features';
 import { ExpandableRow } from '@nismod/irv-lib/asset-list/ExpandableRow';
 import { FeatureSidebarContent } from 'details/features/FeatureSidebarContent';
 import { getAssetDataFormats } from 'data-layers/assets/data-formats';
+import {
+  type DamageQuantile,
+  damageQuantileOptions,
+  defaultDamageQuantile,
+} from 'data-layers/assets/damage-quantiles';
 import { hazardsMetadataState } from 'data-layers/hazards/state/metadata';
 import {
   modelParametersState,
@@ -34,20 +40,20 @@ export const AssetListPage = () => {
   });
 
   const [model, setModel] = useState<ModelType>('damages_expected');
-  const [requestedHazard, setHazard] = useState('all');
+  const [requestedHazard, setHazard] = useState<string | null>(null);
+  const [damageQuantile, setDamageQuantile] = useState<DamageQuantile>(defaultDamageQuantile);
   const [dimensions, setDimensions] = useState<Partial<ModelScenario>>({});
   const [parameters, setParameters] = useAtom(modelParametersState(model));
   const catalog = useAtomValue(scenarioCatalogState(scenarioQueryKey(model, layerSpec)));
-  const availableHazards = [...new Set(catalog?.rows.map((row) => row.hazard) ?? [])];
-  const hazards = model === 'damages_expected' ? ['all', ...availableHazards] : availableHazards;
-  const hazard = hazards.includes(requestedHazard) ? requestedHazard : hazards[0];
+  const hazards = [...new Set(catalog?.rows.map((row) => row.hazard) ?? [])];
+  const hazard = hazards.find((option) => option === requestedHazard) ?? hazards[0] ?? null;
   const rows = scenariosForHazard(catalog?.rows ?? [], hazard);
   const result = selectResult(rows, parameters, model === 'adaptation' ? dimensions : {});
   const selectedFieldSpec: FieldSpec | null = result
     ? {
         fieldGroup: model,
         fieldDimensions: scenarioDimensions(result),
-        field: model === 'damages_expected' ? 'ead_mean' : 'avoided_ead_mean',
+        field: model === 'damages_expected' ? damageQuantile : 'avoided_ead_mean',
         fieldParams: {},
       }
     : null;
@@ -87,6 +93,14 @@ export const AssetListPage = () => {
               error={catalog?.error}
               onDimensionChange={(next) => setDimensions((previous) => ({ ...previous, ...next }))}
             />
+            {model === 'damages_expected' && result && (
+              <ParamDropdown<DamageQuantile>
+                title="Damage percentile"
+                value={damageQuantile}
+                options={damageQuantileOptions}
+                onChange={setDamageQuantile}
+              />
+            )}
           </Box>
           {fieldSpec && (
             <SortedAssetTable

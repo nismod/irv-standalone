@@ -1,25 +1,30 @@
 """Integration checks for the Jamaica ETL (requires ETL dependencies)."""
+from contextlib import redirect_stdout
 import importlib.util
+from io import StringIO
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import skipUnless
+from unittest.mock import patch
 
 from django.contrib.gis.geos import Point
-from django.test import TestCase
+from django.db import IntegrityError, connection, transaction
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase
 
+from map.damage_quantiles import DAMAGE_PERCENTILES, DAMAGE_QUANTILE_FIELDS
 from map.models import AdaptationCostBenefit, DamagesExpected, DamagesRp, Feature, FeatureLayer, HazardScenario
+from map.test_hazard_scenario_migration import restore_schema_without_damage_fixtures
 
 ETL_SCRIPTS = Path(__file__).resolve().parents[2] / 'etl' / 'scripts'
 sys.path.insert(0, str(ETL_SCRIPTS))
 HAS_ETL = all(importlib.util.find_spec(name) is not None for name in ('pyarrow', 'fiona', 'shapely'))
 
 
-@skipUnless(HAS_ETL, 'requires pyarrow from the ETL environment')
-class JamaicaETLTests(TestCase):
+class ParquetFixture:
     def setUp(self):
-        layer = FeatureLayer.objects.create(layer_name='roads', sector='transport', subsector='road', asset_type='edge')
-        self.feature = Feature.objects.create(id=10, string_id='r1', layer=layer, properties={'asset_id': 'r1', 'asset_type': 'edge'}, geom=Point(1, 2, srid=4326))
+        super().setUp()
         self.tmp = TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
@@ -31,44 +36,84 @@ class JamaicaETLTests(TestCase):
             pq.write_table(pa.table(data), output)
         return path
 
+
+@skipUnless(HAS_ETL, 'requires pyarrow from the ETL environment')
+class JamaicaETLTests(ParquetFixture, TestCase):
+    def setUp(self):
+        super().setUp()
+        layer = FeatureLayer.objects.create(layer_name='roads', sector='transport', subsector='road', asset_type='edge')
+        self.feature = Feature.objects.create(id=10, string_id='r1', layer=layer, properties={'asset_id': 'r1', 'asset_type': 'edge'}, geom=Point(1, 2, srid=4326))
+
     def test_expected_import_rerun_and_atomic_duplicate(self):
-        from damages_exp_to_db import yield_expected_damages
+        from damages_exp_to_db import EXPECTED_VALUE_FIELDS, yield_expected_damages
         from result_import import import_results
-        fields = ['ead_amin', 'ead_mean', 'ead_amax', 'eael_amin', 'eael_mean', 'eael_amax']
         keys = ['scenario', 'feature']
-        path = self.parquet('expected.parquet', {'uid': [10], 'hazard': ['fluvial'], 'rcp': ['4.5'], 'epoch': [2050], 'EAD_undefended_mean': [7.0]})
-        import_results(DamagesExpected, 'damages_expected', keys, fields, yield_expected_damages(path))
-        import_results(DamagesExpected, 'damages_expected', keys, fields, yield_expected_damages(path))
+        path = self.parquet('expected.parquet', {
+            'uid': [10], 'hazard': ['fluvial'], 'rcp': ['4.5'], 'epoch': [2050],
+            **{f'EAD_undefended_q{q}': [value] for q, value in zip(DAMAGE_PERCENTILES, (0, 2, 5, 8, 12))},
+        })
+        import_results(DamagesExpected, 'damages_expected', keys, EXPECTED_VALUE_FIELDS, yield_expected_damages(path))
+        initial = DamagesExpected.objects.get()
+        import_results(DamagesExpected, 'damages_expected', keys, EXPECTED_VALUE_FIELDS, yield_expected_damages(path))
         row = DamagesExpected.objects.get()
+        self.assertEqual(row.id, initial.id)
         self.assertEqual(row.scenario.parameter_set.parameters, {'rcp': '4.5', 'epoch': 2050})
-        self.assertEqual(row.ead_mean, 7)
+        self.assertEqual((row.damage_q05, row.damage_q50), (0, 5))
         with self.assertRaisesRegex(ValueError, 'Duplicate'):
-            import_results(DamagesExpected, 'damages_expected', keys, fields,
+            import_results(DamagesExpected, 'damages_expected', keys, EXPECTED_VALUE_FIELDS,
                            list(yield_expected_damages(path)) * 2)
         self.assertEqual(DamagesExpected.objects.count(), 1)
 
-    def test_expected_import_reads_undefended_values_from_legacy_files(self):
+    def test_expected_import_reads_undefended_quantiles_and_separate_losses(self):
         from damages_exp_to_db import yield_expected_damages
 
         identifiers = {'uid': [10], 'hazard': ['fluvial'], 'rcp': ['4.5'], 'epoch': [2050]}
         both = self.parquet('both.parquet', {
             **identifiers, 'protection_standard': [100],
             'EAD_undefended_mean': [7.0], 'EAD_defended_mean': [2.0],
+            'EAEL_undefended_mean': [0.75],
+            **{f'EAD_undefended_q{q}': [3.0] for q in DAMAGE_PERCENTILES},
+            **{f'EAD_defended_q{q}': [1.0] for q in DAMAGE_PERCENTILES},
         })
         rows = list(yield_expected_damages(both))
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0][1]['ead_mean'], 7.0)
+        self.assertEqual(rows[0][1]['damage_q50'], 3.0)
+        self.assertEqual(rows[0][1]['eael_mean'], 0.75)
         defended = self.parquet('defended.parquet', {**identifiers, 'EAD_defended_mean': [2.0]})
-        with self.assertRaisesRegex(ValueError, 'No undefended expected damage columns'):
+        with self.assertRaisesRegex(ValueError, 'Missing expected damage columns'):
             list(yield_expected_damages(defended))
 
+    def test_expected_quantile_validation(self):
+        from damages_exp_to_db import yield_expected_damages
+
+        columns = {'uid': [10], 'hazard': ['fluvial'], 'rcp': ['4.5'], 'epoch': [2050]}
+        for flag, values, error in (
+            (False, (None,) * 5, None),
+            (True, (None,) * 5, 'Supply five quantiles'),
+            (True, (0, 1, None, 3, 4), 'Supply five quantiles'),
+            (True, (0, 2, 1, 3, 4), 'nondecreasing'),
+            (True, (0, 1, 2, 3, float('nan')), 'finite'),
+            (True, (-1, 1, 2, 3, 4), 'nonnegative'),
+            (False, (0,) * 5, 'Supply five quantiles'),
+        ):
+            with self.subTest(flag=flag, values=values):
+                path = self.parquet('validation.parquet', {
+                    **columns, 'EAD_undefended_estimated': [flag],
+                    **{f'EAD_undefended_q{q}': [value] for q, value in zip(DAMAGE_PERCENTILES, values)},
+                })
+                if error:
+                    with self.assertRaisesRegex(ValueError, error):
+                        list(yield_expected_damages(path))
+                else:
+                    _, row = next(yield_expected_damages(path))
+                    self.assertTrue(all(row[field] is None for field in DAMAGE_QUANTILE_FIELDS))
+
     def test_duplicate_after_first_batch_rolls_back_results_and_parameters(self):
+        from damages_rp_to_db import RP_VALUE_FIELDS
         from map.models import ModelParameterSet
         from result_import import import_results
 
         keys = ['scenario', 'feature', 'rp']
-        fields = ['exposure', 'damage_amin', 'damage_mean', 'damage_amax',
-                  'loss_amin', 'loss_mean', 'loss_amax']
         params = {'rcp': '8.5', 'epoch': 2080}
 
         def rows():
@@ -77,22 +122,23 @@ class JamaicaETLTests(TestCase):
             yield params, {'feature_id': 10, 'hazard': 'fluvial', 'rp': 0, 'exposure': 2}
 
         with self.assertRaisesRegex(ValueError, 'Duplicate'):
-            import_results(DamagesRp, 'damages_rp', keys, fields, rows())
+            import_results(DamagesRp, 'damages_rp', keys, RP_VALUE_FIELDS, rows())
         self.assertFalse(DamagesRp.objects.exists())
         self.assertFalse(ModelParameterSet.objects.filter(model_type='damages_rp').exists())
 
     def test_return_period_outer_join_and_uid_validation(self):
-        from damages_rp_to_db import yield_return_period_damages
+        from damages_rp_to_db import RP_VALUE_FIELDS, yield_return_period_damages
         from result_import import import_results
         column = 'fluvial__rp_100__rcp_4.5__epoch_2050__conf_None'
         exposure = self.parquet('exposure.parquet', {'uid': [10], column: [5.]})
-        damage = self.parquet('damage.parquet', {'uid': [10], column + '_mean': [0.]})
+        damage = self.parquet('damage.parquet', {
+            'uid': [10], **{f'{column}_q{q}': [0.] for q in DAMAGE_PERCENTILES},
+        })
         loss = self.parquet('loss.parquet', {'uid': [10], column + '_mean': [3.]})
         keys = ['scenario', 'feature', 'rp']
-        fields = ['exposure', 'damage_amin', 'damage_mean', 'damage_amax', 'loss_amin', 'loss_mean', 'loss_amax']
-        import_results(DamagesRp, 'damages_rp', keys, fields, yield_return_period_damages(exposure, damage, loss))
+        import_results(DamagesRp, 'damages_rp', keys, RP_VALUE_FIELDS, yield_return_period_damages(exposure, damage, loss))
         row = DamagesRp.objects.get()
-        self.assertEqual((row.exposure, row.damage_mean, row.loss_mean), (5, 0, 3))
+        self.assertEqual((row.exposure, row.damage_q50, row.loss_mean), (5, 0, 3))
         other = self.parquet('other.parquet', {'uid': [99], column: [2.]})
         with self.assertRaisesRegex(ValueError, 'different UID order'):
             list(yield_return_period_damages(other, damage, loss))
@@ -139,10 +185,10 @@ class JamaicaETLTests(TestCase):
         from networks_to_db import reload_features
         scenario = HazardScenario.for_values('fluvial', 'damages_expected', {'rcp': '4.5', 'epoch': 2050})
         DamagesExpected.objects.create(feature=self.feature, scenario=scenario,
-                                       ead_mean=5)
+                                       **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 5))
         replacement = Feature(id=10, string_id='updated', layer_id='roads', properties={}, geom=Point(3, 4, srid=4326))
         reload_features([replacement], ['roads'])
-        self.assertEqual(DamagesExpected.objects.get().ead_mean, 5)
+        self.assertEqual(DamagesExpected.objects.get().damage_q50, 5)
         other = Feature(id=12, string_id='new', layer_id='roads', properties={}, geom=Point(1, 2, srid=4326))
         with self.assertRaisesRegex(ValueError, 'referenced by results'):
             reload_features([other], ['roads'])
@@ -214,3 +260,92 @@ class JamaicaETLTests(TestCase):
         self.assertEqual(result['id'], 10)
         self.assertEqual(result['properties']['uid'], 10)
         self.assertEqual(result['geometry']['type'], 'Point')
+
+
+@skipUnless(HAS_ETL, 'requires pyarrow from the ETL environment')
+class DamageQuantileCutoverTests(ParquetFixture, TransactionTestCase):
+    def migrate(self, name):
+        target = [("map", name)]
+        executor = MigrationExecutor(connection)
+        executor.migrate(target)
+        return executor.loader.project_state(target).apps
+
+    def test_cutover_requires_backfill_and_preserves_result_identity(self):
+        from backfill_damage_quantiles import main
+
+        self.addCleanup(restore_schema_without_damage_fixtures)
+        legacy = self.migrate("0040_repair_large_parameter_keys")
+        layer = FeatureLayer.objects.create(layer_name="roads", sector="transport", subsector="road", asset_type="edge")
+        feature = Feature.objects.create(layer=layer, string_id="road", properties={}, geom=Point(1, 2, srid=4326))
+        parameters = {"rcp": "4.5", "epoch": 2050}
+        expected_scenario = HazardScenario.for_values("fluvial", "damages_expected", parameters)
+        rp_scenario = HazardScenario.for_values("fluvial", "damages_rp", parameters)
+        other_scenario = HazardScenario.for_values("coastal", "damages_rp", {"GWL": 2, "SLR": 0.5})
+        expected = legacy.get_model("map", "DamagesExpected").objects.create(
+            feature_id=feature.id, scenario_id=expected_scenario.id, ead_mean=25, eael_mean=9,
+        )
+        period = legacy.get_model("map", "DamagesRp").objects.create(
+            feature_id=feature.id, scenario_id=rp_scenario.id, rp=100, exposure=3, loss_mean=8,
+        )
+        legacy.get_model("map", "DamagesRp").objects.create(
+            feature_id=feature.id, scenario_id=other_scenario.id, rp=50,
+        )
+        expanded = self.migrate("0041_add_damage_quantiles")
+        with self.assertRaisesMessage(RuntimeError, "Damage quantile backfill is incomplete"):
+            self.migrate("0042_require_damage_quantiles")
+
+        expected_path = self.parquet("expected-backfill.parquet", {
+            "uid": [feature.id, feature.id + 100],
+            "hazard": ["fluvial", "fluvial"], "rcp": ["4.5", "4.5"], "epoch": [2050, 2050],
+            **{f"EAD_undefended_q{q}": [value, value] for q, value in zip(DAMAGE_PERCENTILES, (0, 3, 5, 7, 9))},
+        })
+        prefix = "fluvial__rp_100__rcp_4.5__epoch_2050__conf_None"
+        rp_path = self.parquet("rp-backfill.parquet", {
+            "uid": [feature.id], f"{prefix}_estimated": [False],
+            **{f"{prefix}_q{q}": [None] for q in DAMAGE_PERCENTILES},
+        })
+        normalized = self.parquet("normalized.parquet", {
+            "uid": [feature.id], "hazard": ["coastal"], "parameters": ['{"SLR":0.5,"GWL":2.0}'], "rp": [50],
+            **{field: [value] for field, value in zip(DAMAGE_QUANTILE_FIELDS, (1, 2, 3, 4, 5))},
+        })
+
+        with patch.object(sys, "argv", ["backfill", "--expected", str(expected_path)]):
+            main()
+        with self.assertRaisesMessage(RuntimeError, "damages_rp: 2 rows"):
+            self.migrate("0042_require_damage_quantiles")
+        self.assertTrue(expanded.get_model("map", "DamagesExpected").objects.get(id=expected.id).quantiles_loaded)
+
+        args = [
+            "backfill", "--expected", str(expected_path), "--return-period", str(rp_path),
+            "--return-period", str(normalized),
+        ]
+        progress = StringIO()
+        with (
+            patch.object(sys, "argv", args),
+            patch("backfill_damage_quantiles.PROGRESS_INTERVAL", 1),
+            redirect_stdout(progress),
+        ):
+            main()
+            main()
+        self.assertIn(f"staged rows from {normalized} (1 so far)", progress.getvalue())
+        self.assertIn("damages_rp: updating matched results", progress.getvalue())
+        self.assertIn("Damage quantile backfill committed", progress.getvalue())
+        previous = self.migrate("0042_require_damage_quantiles")
+        self.assertEqual(previous.get_model("map", "DamagesExpected").objects.get(id=expected.id).mean_damage_for_aggregation, 25)
+        self.migrate("0043_remove_damage_aggregation_mean")
+        with connection.cursor() as cursor:
+            columns = connection.introspection.get_table_description(cursor, "damages_expected")
+            self.assertNotIn("mean_damage_for_aggregation", {column.name for column in columns})
+        stored_expected = DamagesExpected.objects.get(id=expected.id)
+        stored_period = DamagesRp.objects.get(id=period.id)
+        self.assertEqual(stored_expected.pk, (expected_scenario.id, feature.id))
+        self.assertEqual(stored_period.pk, (rp_scenario.id, feature.id, 100))
+        self.assertEqual(stored_expected.eael_mean, 9)
+        self.assertEqual((stored_expected.damage_q05, stored_expected.damage_q50, stored_expected.damage_q95), (0, 5, 9))
+        self.assertEqual((stored_period.exposure, stored_period.loss_mean), (3, 8))
+        self.assertTrue(all(getattr(stored_period, field) is None for field in DAMAGE_QUANTILE_FIELDS))
+        self.assertEqual(DamagesRp.objects.get(scenario=other_scenario).damage_q50, 3)
+        for invalid in (None, -1, float("nan"), float("inf")):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    DamagesExpected.objects.filter(id=expected.id).update(damage_q95=invalid)

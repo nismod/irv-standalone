@@ -7,13 +7,13 @@ import { useAtomValue } from 'jotai';
 
 import { MapLegend } from '@nismod/irv-lib/map/legend/MapLegend';
 
-import { damageSourceState } from '@nismod/irv-lib/state/damage-map';
+import { activeDamageHazardState } from 'app/state/damage-mapping/damage-map';
 import { LayersSidebar } from 'app/sidebar/SidebarContent';
 import { DetailsSidebar } from 'details/DetailsSidebar';
 
 // Wrapper component for mobile MapLegend that provides the currentHazard prop
 const MapLegendWithHazard = () => {
-  const currentHazard = useAtomValue(damageSourceState);
+  const currentHazard = useAtomValue(activeDamageHazardState);
   return <MapLegend currentHazard={currentHazard} />;
 };
 

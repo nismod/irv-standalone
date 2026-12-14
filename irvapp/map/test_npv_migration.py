@@ -57,6 +57,7 @@ class ParameterKeyMigrationTests(TransactionTestCase):
         executor.migrate(target)
         self.migration_apps = executor.loader.project_state(target).apps
         self.damages_expected = self.migration_apps.get_model("map", "DamagesExpected")
+        self.addCleanup(self.damages_expected.objects.all().delete)
         self.parameter_sets = self.migration_apps.get_model("map", "ModelParameterSet").objects
         layer = FeatureLayer.objects.create(
             layer_name="roads", sector="transport", subsector="road", asset_type="edge"

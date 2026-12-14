@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { HttpResponse, http } from 'msw';
-import { useEffect, useState } from 'react';
-import { Provider, createStore, useAtomValue, useSetAtom } from 'jotai';
+import { useState } from 'react';
+import { Provider, createStore } from 'jotai';
 
 import { NetworksSection } from './NetworksSection';
 import { HazardsSection } from 'data-layers/hazards/sidebar/HazardsSection';
@@ -15,13 +15,11 @@ import {
   sidebarSectionExpandedState,
 } from '@nismod/irv-lib/state/sections';
 import { STORAGE_PREFIX } from '@nismod/irv-lib/state/map-view/map-url';
-import { damageScenarioCatalogState } from '../state/damage-scenarios';
 
 const hazards = [
   { id: 'fluvial', label: 'River Flooding' },
   { id: 'coastal', label: 'Coastal Flooding' },
 ];
-const allHazards = [...hazards, { id: 'pluvial', label: 'Surface Flooding' }];
 const scenarios = [
   { rcp: 'baseline', epoch: 2010 },
   { rcp: '4.5', epoch: 2050 },
@@ -138,18 +136,7 @@ const handlers = [
   ),
 ];
 
-function InitialDamageSelection({ value }: { value: 'all' | string[] }) {
-  const catalog = useAtomValue(damageScenarioCatalogState);
-  const setSource = useSetAtom(damageSourceState);
-  // Entering damage mode initializes the selection from visible rasters. Apply
-  // the story's explicit selection after that effect and catalogue loading.
-  useEffect(() => {
-    if (catalog?.rows.length) setSource(value);
-  }, [catalog, setSource, value]);
-  return null;
-}
-
-function DamageAndHazardPanels({ initialHazards = 'all' }: { initialHazards?: 'all' | string[] }) {
+function DamageAndHazardPanels({ initialHazard = 'fluvial' }: { initialHazard?: string }) {
   const [store] = useState(() => {
     // Use a known asset selection independently of the development app's URL
     // and session storage. The controls and scenario synchronisation are real.
@@ -161,12 +148,12 @@ function DamageAndHazardPanels({ initialHazards = 'all' }: { initialHazards?: 'a
     const next = createStore();
     next.set(sectionStyleOptionsState('assets'), [{ id: 'damages', label: 'Damages' }]);
     next.set(sectionStyleValueState('assets'), 'damages');
-    next.set(damageSourceState, initialHazards);
+    next.set(damageSourceState, initialHazard);
     for (const id of ['assets', 'hazards']) {
       next.set(sectionVisibilityState(id), true);
       next.set(sidebarSectionExpandedState(id), true);
     }
-    allHazards.forEach(({ id }) => next.set(hazardSelectionState(id), false));
+    hazards.forEach(({ id }) => next.set(hazardSelectionState(id), false));
     return next;
   });
 
@@ -188,7 +175,6 @@ function DamageAndHazardPanels({ initialHazards = 'all' }: { initialHazards?: 'a
           <HazardsSection />
         </section>
       </div>
-      <InitialDamageSelection value={initialHazards} />
     </Provider>
   );
 }
@@ -205,14 +191,13 @@ const meta = {
           'The damage model and both flood rasters share baseline/2010 and ' +
           'RCP 4.5 or 8.5/2050 scenarios. Select a damage hazard and change its year or ' +
           'RCP to see the Hazards panel follow. Hazard controls are read-only in damage ' +
-          'mode, and the raster return period is set to the largest available value (500 years). ' +
-          'Selecting All Hazards activates every matching hazard raster.',
+          'mode, and the selected raster uses its largest available return period (500 years).',
       },
     },
   },
   beforeEach: () => {
     const url = window.location.href;
-    const keys = ['netTree', 'assetsStyle', 'assets', 'hazards', ...allHazards.map(({ id }) => id)];
+    const keys = ['netTree', 'assetsStyle', 'assets', 'hazards', ...hazards.map(({ id }) => id)];
     const saved = keys.map((key) => [
       STORAGE_PREFIX + key,
       sessionStorage.getItem(STORAGE_PREFIX + key),
@@ -287,25 +272,17 @@ export const CompatibleScenarios: Story = {
       expect(coastalControls.getByRole('combobox', { name: 'RCP' })).toHaveTextContent('8.5');
     });
 
-    await userEvent.click(damagePanel.getByRole('radio', { name: 'All Hazards' }));
-    await waitFor(() => {
-      expect(river).toHaveAttribute('aria-expanded', 'true');
-      expect(coastal).toHaveAttribute('aria-expanded', 'true');
-      expect(riverControls.getByRole('combobox', { name: 'RCP' })).toHaveTextContent('8.5');
-      expect(coastalControls.getByRole('combobox', { name: 'RCP' })).toHaveTextContent('8.5');
-    });
-    // Leave an individual hazard open for visual inspection in Storybook.
-    await userEvent.click(damagePanel.getByRole('radio', { name: 'River Flooding' }));
-    await waitFor(() => expect(river).toHaveAttribute('aria-expanded', 'true'));
+    expect(damagePanel.getAllByRole('radio')).toHaveLength(2);
+    expect(damagePanel.getAllByRole('radio', { checked: true })).toHaveLength(1);
   },
 };
 
-export const AllHazardParameters: Story = {
+export const SeparateScenarioParameters: Story = {
   parameters: {
     docs: {
       description: {
         story:
-          'All Hazards combines coastal SLR with river GWL. Both controls select exact per-hazard scenarios for damage totals and activate their matching rasters.',
+          'The river hazard has a GWL control and the coastal hazard has an SLR control. Switching hazards switches both the parameter controls and the matching raster.',
       },
     },
     msw: {
@@ -343,161 +320,37 @@ export const AllHazardParameters: Story = {
     const canvas = within(canvasElement);
     const damagePanel = within(canvas.getByRole('region', { name: 'Damage controls' }));
     const hazardPanel = within(canvas.getByRole('region', { name: 'Hazard controls' }));
-    const gwl = await damagePanel.findByRole('slider', { name: 'GWL' }, { timeout: 10000 });
-    const rp = await damagePanel.findByRole('slider', { name: 'Return period (years)' });
-    expect(rp).toBeDisabled();
-    expect(rp).toHaveAttribute('aria-valuetext', '500');
-    expect(damagePanel.getByRole('radio', { name: 'All Hazards' })).toBeChecked();
-    const slr = damagePanel.getByRole('slider', { name: 'SLR' });
-    expect(slr).toHaveAttribute('aria-valuetext', '0');
     const river = await hazardPanel.findByRole('button', { name: 'River Flooding' });
     const coastal = await hazardPanel.findByRole('button', { name: 'Coastal Flooding' });
     const riverControls = within(river.closest('.MuiAccordion-root') as HTMLElement);
     const coastalControls = within(coastal.closest('.MuiAccordion-root') as HTMLElement);
-    await riverControls.findAllByRole('slider', {}, { timeout: 10000 });
-    slr.focus();
-    await userEvent.keyboard('{End}');
+
+    const gwl = await damagePanel.findByRole('slider', { name: 'GWL' }, { timeout: 10000 });
+    expect(damagePanel.queryByRole('slider', { name: 'SLR' })).not.toBeInTheDocument();
     gwl.focus();
     await userEvent.keyboard('{End}');
-    expect(gwl).toHaveAttribute('aria-valuetext', '3');
-    expect(slr).toHaveAttribute('aria-valuetext', '20');
-    expect(
-      damagePanel.queryByRole('slider', { name: 'Protection standard' }),
-    ).not.toBeInTheDocument();
     await waitFor(() => {
       expect(river).toHaveAttribute('aria-expanded', 'true');
-      expect(coastal).toHaveAttribute('aria-expanded', 'true');
+      expect(coastal).toHaveAttribute('aria-expanded', 'false');
       expect(
         riverControls.getAllByRole('slider').map((slider) => slider.getAttribute('aria-valuetext')),
       ).toEqual(expect.arrayContaining(['500', '3']));
+    });
+
+    await userEvent.click(damagePanel.getByRole('radio', { name: 'Coastal Flooding' }));
+    const slr = await damagePanel.findByRole('slider', { name: 'SLR' });
+    expect(damagePanel.queryByRole('slider', { name: 'GWL' })).not.toBeInTheDocument();
+    slr.focus();
+    await userEvent.keyboard('{End}');
+    await waitFor(() => {
+      expect(river).toHaveAttribute('aria-expanded', 'false');
+      expect(coastal).toHaveAttribute('aria-expanded', 'true');
       expect(
         coastalControls
           .getAllByRole('slider')
           .map((slider) => slider.getAttribute('aria-valuetext')),
       ).toEqual(expect.arrayContaining(['500', '20']));
     });
-    riverControls.getAllByRole('slider').forEach((slider) => expect(slider).toBeDisabled());
-    coastalControls.getAllByRole('slider').forEach((slider) => expect(slider).toBeDisabled());
-    await userEvent.click(damagePanel.getByRole('radio', { name: 'Coastal Flooding' }));
-    await waitFor(() => {
-      expect(damagePanel.queryByRole('slider', { name: 'GWL' })).not.toBeInTheDocument();
-      expect(damagePanel.getByRole('slider', { name: 'SLR' })).toHaveAttribute(
-        'aria-valuetext',
-        '20',
-      );
-      expect(river).toHaveAttribute('aria-expanded', 'false');
-      expect(hazardPanel.getByRole('button', { name: 'Coastal Flooding' })).toHaveAttribute(
-        'aria-expanded',
-        'true',
-      );
-    });
-    await userEvent.click(damagePanel.getByRole('radio', { name: 'All Hazards' }));
-    await damagePanel.findByRole('slider', { name: 'GWL' });
-    await waitFor(() => {
-      expect(river).toHaveAttribute('aria-expanded', 'true');
-      expect(coastal).toHaveAttribute('aria-expanded', 'true');
-    });
-  },
-};
-
-export const SelectedHazards: Story = {
-  args: { initialHazards: ['fluvial', 'pluvial'] },
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'A partial selection supplied through state still totals river and surface damages and synchronises their rasters. The radio group can replace this with one hazard or All Hazards.',
-      },
-    },
-    msw: {
-      handlers: [
-        datasetsHandler(allHazards),
-        http.get('/api/map/model-scenarios/damages_expected', () =>
-          HttpResponse.json([
-            ...[0, 20].map((SLR) => ({
-              hazard: 'coastal',
-              parameters: { SLR },
-            })),
-            ...['fluvial', 'pluvial'].flatMap((hazard) =>
-              [2, 3].map((GWL) => ({ hazard, parameters: { GWL } })),
-            ),
-          ]),
-        ),
-        ...AllHazardParameters.parameters.msw.handlers.filter(
-          (handler) =>
-            ![
-              '/api/map/datasets',
-              '/api/map/raster-layers',
-              '/api/map/model-scenarios/damages_expected',
-            ].includes(String(handler.info.path)),
-        ),
-      ],
-    },
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const damagePanel = within(canvas.getByRole('region', { name: 'Damage controls' }));
-    const hazardPanel = within(canvas.getByRole('region', { name: 'Hazard controls' }));
-    const group = await damagePanel.findByRole('radiogroup', { name: 'Hazard' });
-    const coastal = await within(group).findByRole('radio', { name: 'Coastal Flooding' });
-    const all = within(group).getByRole('radio', { name: 'All Hazards' });
-    const river = within(group).getByRole('radio', { name: 'River Flooding' });
-    await waitFor(() =>
-      expect(within(group).queryByRole('radio', { checked: true })).not.toBeInTheDocument(),
-    );
-    expect(damagePanel.queryByRole('slider', { name: 'SLR' })).not.toBeInTheDocument();
-    const gwl = await damagePanel.findByRole('slider', { name: 'GWL' });
-    gwl.focus();
-    await userEvent.keyboard('{End}');
-    await waitFor(() => {
-      expect(hazardPanel.getByRole('button', { name: 'Coastal Flooding' })).toHaveAttribute(
-        'aria-expanded',
-        'false',
-      );
-      expect(hazardPanel.getByRole('button', { name: 'River Flooding' })).toHaveAttribute(
-        'aria-expanded',
-        'true',
-      );
-      expect(hazardPanel.getByRole('button', { name: 'Surface Flooding' })).toHaveAttribute(
-        'aria-expanded',
-        'true',
-      );
-    });
-    await userEvent.click(coastal);
-    expect(coastal).toBeChecked();
-    expect(river).not.toBeChecked();
-    await damagePanel.findByRole('slider', { name: 'SLR' });
-    expect(damagePanel.queryByRole('slider', { name: 'GWL' })).not.toBeInTheDocument();
-    await waitFor(() => {
-      expect(hazardPanel.getByRole('button', { name: 'Coastal Flooding' })).toHaveAttribute(
-        'aria-expanded',
-        'true',
-      );
-      expect(hazardPanel.getByRole('button', { name: 'River Flooding' })).toHaveAttribute(
-        'aria-expanded',
-        'false',
-      );
-      expect(hazardPanel.getByRole('button', { name: 'Surface Flooding' })).toHaveAttribute(
-        'aria-expanded',
-        'false',
-      );
-    });
-    await userEvent.click(all);
-    expect(all).toBeChecked();
-    expect(coastal).not.toBeChecked();
-    expect(river).not.toBeChecked();
-    await damagePanel.findByRole('slider', { name: 'GWL' });
-    await waitFor(() => {
-      for (const { label } of allHazards) {
-        expect(hazardPanel.getByRole('button', { name: label })).toHaveAttribute(
-          'aria-expanded',
-          'true',
-        );
-      }
-    });
-    await userEvent.click(all);
-    expect(all).toBeChecked();
-    expect(within(group).getAllByRole('radio', { checked: true })).toHaveLength(1);
   },
 };
 
@@ -533,7 +386,7 @@ export const DifferentReturnPeriods: Story = {
                   ),
           }),
         ),
-        ...AllHazardParameters.parameters.msw.handlers.filter(
+        ...SeparateScenarioParameters.parameters.msw.handlers.filter(
           (handler) => !String(handler.info.path).includes('/domains'),
         ),
       ],
@@ -543,42 +396,25 @@ export const DifferentReturnPeriods: Story = {
     const canvas = within(canvasElement);
     const damagePanel = within(canvas.getByRole('region', { name: 'Damage controls' }));
     const hazardPanel = within(canvas.getByRole('region', { name: 'Hazard controls' }));
-    const coastalRP = await damagePanel.findByRole(
-      'slider',
-      {
-        name: 'Coastal Flooding return period (years)',
-      },
-      { timeout: 10000 },
-    );
-    const riverRP = damagePanel.getByRole('slider', {
-      name: 'River Flooding return period (years)',
-    });
-    expect(coastalRP).toBeDisabled();
-    expect(riverRP).toBeDisabled();
-    expect(coastalRP).toHaveAttribute('aria-valuetext', '1500');
-    expect(riverRP).toHaveAttribute('aria-valuetext', '100');
     const river = await hazardPanel.findByRole('button', { name: 'River Flooding' });
     const riverControls = within(river.closest('.MuiAccordion-root') as HTMLElement);
-    await waitFor(() =>
-      expect(riverControls.getByRole('slider', { name: 'Return Period' })).toHaveAttribute(
-        'aria-valuetext',
-        '100',
-      ),
-    );
+    const returnPeriod = () => damagePanel.getByRole('slider', { name: 'Return period (years)' });
+    await damagePanel.findByRole('slider', { name: 'Return period (years)' }, { timeout: 10000 });
+    await waitFor(() => expect(returnPeriod()).toHaveAttribute('aria-valuetext', '100'));
+    expect(returnPeriod()).toBeDisabled();
 
     damagePanel.getByRole('slider', { name: 'GWL' }).focus();
     await userEvent.keyboard('{End}');
     await waitFor(() => {
-      expect(
-        damagePanel.getByRole('slider', { name: 'River Flooding return period (years)' }),
-      ).toHaveAttribute('aria-valuetext', '500');
+      expect(returnPeriod()).toHaveAttribute('aria-valuetext', '500');
       expect(riverControls.getByRole('slider', { name: 'Return Period' })).toHaveAttribute(
         'aria-valuetext',
         '500',
       );
     });
-    expect(
-      damagePanel.getByRole('slider', { name: 'Coastal Flooding return period (years)' }),
-    ).toHaveAttribute('aria-valuetext', '1500');
+
+    await userEvent.click(damagePanel.getByRole('radio', { name: 'Coastal Flooding' }));
+    await waitFor(() => expect(returnPeriod()).toHaveAttribute('aria-valuetext', '1500'));
+    expect(damagePanel.getAllByRole('slider', { name: 'Return period (years)' })).toHaveLength(1);
   },
 };

@@ -8,13 +8,15 @@ import {
   Select,
   FormHelperText,
 } from '@mui/material';
-import { useEffect, useId } from 'react';
+import { useId } from 'react';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 
 import { StateEffectRoot } from '@nismod/irv-lib/recoil/state-effects/StateEffectRoot';
 import { InputSection } from '@nismod/irv-lib/sidebar/ui/InputSection';
 import { damageSourceState, damageTypeState } from '@nismod/irv-lib/state/damage-map';
-import { damageScenarioState } from '../state/damage-scenarios';
+import { damageQuantileState, damageScenarioState } from '../state/damage-scenarios';
+import { ParamDropdown } from '@nismod/irv-lib/controls/ParamDropdown';
+import { type DamageQuantile, damageQuantileOptions } from 'data-layers/assets/damage-quantiles';
 import { modelParametersState } from '@nismod/irv-lib/model-scenarios/state';
 import { ModelParameterControls } from '@nismod/irv-lib/model-scenarios/ModelParameterControls';
 import {
@@ -24,7 +26,7 @@ import {
 import {
   damageScenarioSyncState,
   damageSourceStateEffect,
-  damageRasterReturnPeriodsState,
+  damageRasterReturnPeriodState,
 } from 'app/state/damage-mapping/damage-map';
 import { LayerStylePanel } from '@nismod/irv-lib/sidebar/ui/LayerStylePanel';
 
@@ -36,39 +38,13 @@ export const DamageSourceControl = ({
   numericControl?: NumericControl;
 }) => {
   const HAZARDS_METADATA = useAtomValue(hazardsMetadataState);
-  const { catalog, hazards, selectedHazards, rows, result } = useAtomValue(damageScenarioState);
-  const [requestedSource, setDamageSource] = useAtom(damageSourceState);
+  const { catalog, hazards, selectedHazard, rows, result } = useAtomValue(damageScenarioState);
+  const setDamageSource = useSetAtom(damageSourceState);
   const setParameters = useSetAtom(modelParametersState('damages_expected'));
   const [damageType, setDamageType] = useAtom(damageTypeState);
+  const [damageQuantile, setDamageQuantile] = useAtom(damageQuantileState);
   const id = useId();
-  const returnPeriods = useAtomValue(damageRasterReturnPeriodsState);
-  const periodGroups = new Map<string, { hazards: string[]; value: number; options: number[] }>();
-  for (const { hazard, value, options } of returnPeriods) {
-    const key = JSON.stringify([value, options]);
-    const group = periodGroups.get(key) ?? { hazards: [], value, options };
-    group.hazards.push(HAZARDS_METADATA[hazard]?.label ?? hazard);
-    periodGroups.set(key, group);
-  }
-
-  useEffect(() => {
-    if (
-      catalog &&
-      requestedSource !== 'all' &&
-      (requestedSource.length !== selectedHazards.length ||
-        requestedSource.some((hazard) => !selectedHazards.includes(hazard)))
-    )
-      setDamageSource(selectedHazards);
-  }, [catalog, requestedSource, selectedHazards, setDamageSource]);
-
-  const allSelected = hazards.length > 0 && selectedHazards.length === hazards.length;
-  const selectedSource =
-    requestedSource === 'all'
-      ? 'all'
-      : selectedHazards.length === 1
-        ? selectedHazards[0]
-        : allSelected
-          ? 'all'
-          : '';
+  const returnPeriod = useAtomValue(damageRasterReturnPeriodState);
 
   return (
     <>
@@ -96,27 +72,30 @@ export const DamageSourceControl = ({
             <RadioGroup
               aria-labelledby={`${id}-hazard`}
               name={`${id}-hazard`}
-              value={selectedSource}
-              onChange={(_event, value) => setDamageSource(value === 'all' ? 'all' : [value])}
+              value={selectedHazard ?? ''}
+              onChange={(_event, value) => setDamageSource(value)}
             >
-              <FormControlLabel
-                label="All Hazards"
-                value="all"
-                disabled={!hazards.length}
-                control={<Radio />}
-              />
               {hazards.map((hazard) => (
                 <FormControlLabel
                   key={hazard}
                   label={HAZARDS_METADATA[hazard]?.label ?? hazard}
                   value={hazard}
-                  disabled={HAZARDS_METADATA[hazard]?.has_access === false}
                   control={<Radio />}
                 />
               ))}
             </RadioGroup>
           </FormControl>
         </InputSection>
+        {damageType === 'direct' && result && (
+          <InputSection>
+            <ParamDropdown<DamageQuantile>
+              title="Damage percentile"
+              value={damageQuantile}
+              options={damageQuantileOptions}
+              onChange={setDamageQuantile}
+            />
+          </InputSection>
+        )}
         <InputSection>
           <ModelParameterControls
             rows={catalog ? rows : undefined}
@@ -124,33 +103,20 @@ export const DamageSourceControl = ({
             onChange={setParameters}
             numericControl={numericControl}
             error={catalog?.error}
-            emptyMessage={
-              hazards.length > 0
-                ? selectedHazards.length === 0
-                  ? 'Select at least one hazard.'
-                  : 'No compatible combination is available for the selected hazards.'
-                : undefined
-            }
+            emptyMessage={hazards.length ? 'Choose a hazard to view damage results.' : undefined}
           />
-          {periodGroups.size > 0 && (
+          {returnPeriod && (
             <>
-              {[...periodGroups].map(([key, { hazards: labels, value, options }]) => (
-                <ModelParameterControl
-                  key={key}
-                  title={
-                    periodGroups.size === 1
-                      ? 'Return period (years)'
-                      : `${labels.join(' + ')} return period (years)`
-                  }
-                  value={value}
-                  options={options}
-                  onChange={() => undefined}
-                  numericControl={numericControl}
-                  disabled
-                />
-              ))}
+              <ModelParameterControl
+                title="Return period (years)"
+                value={returnPeriod.value}
+                options={returnPeriod.options}
+                onChange={() => undefined}
+                numericControl={numericControl}
+                disabled
+              />
               <FormHelperText>
-                Fixed to the maximum available for the matching hazard maps. Damage values are
+                Fixed to the maximum available for the matching hazard map. Damage values are
                 expected annual estimates.
               </FormHelperText>
             </>

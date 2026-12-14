@@ -1,97 +1,66 @@
-"""Load expected damages from a single file to database
-"""
-import re
-
-import pyarrow.parquet as pq
+"""Load expected damages from a Jamaica Parquet file."""
 
 import sys
 from pathlib import Path
+
+import pyarrow.parquet as pq
+
 sys.path.insert(0, str(Path("scripts").resolve()))
 import django_runtime  # noqa: F401
+from damage_quantile_input import QUANTILE_SUFFIXES, integer_dimension, parse_quantile_values
+from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS
 from map.models import DamagesExpected
 from result_import import import_results
 
 
-def yield_expected_damages(expected_fname):
-    """Generate ExpectedDamage database model objects, reading through
-    potentially very large parquet files in row batches.
-    """
-    with open(expected_fname, "rb") as source:
-        pf = pq.ParquetFile(source)
-        batch_size = 100
-        batches = pf.iter_batches(batch_size)
-
-        for batch in batches:
-            batch_df = parse_exp_damage_batch(batch)
-            for row in batch_df.itertuples():
-                yield ({"rcp": str(row.rcp), "epoch": int(row.epoch)}, dict(
-                    feature_id=int(row.uid), hazard=str(row.hazard),
-                    ead_amin=row.ead_amin, ead_mean=row.ead_mean, ead_amax=row.ead_amax,
-                    eael_amin=row.eael_amin, eael_mean=row.eael_mean, eael_amax=row.eael_amax,
-                ))
+ECONOMIC_LOSS_FIELDS = ("eael_amin", "eael_mean", "eael_amax")
+EXPECTED_VALUE_FIELDS = (*DAMAGE_QUANTILE_FIELDS, *ECONOMIC_LOSS_FIELDS)
 
 
-
-def parse_exp_damage_batch(batch):
-    """Parse a parquet (arrow) row batch to pandas"""
-    data = batch.to_pandas()
-    data_cols = [
-        col for col in batch.schema.names
-        if re.fullmatch(r"(ead|eael)_undefended_(amin|mean|amax)", col, re.IGNORECASE)
-    ]
-    if not data_cols:
-        raise ValueError("No undefended expected damage columns found in source")
-
-    id_vars = ["uid", "hazard", "rcp", "epoch"]
-    if data[id_vars].isna().any().any():
-        raise ValueError("Expected damage source has missing scenario or feature IDs")
-
-    data = (
-        data.melt(id_vars=id_vars, value_vars=data_cols)
-        .query("value > 0")
-    )
-    data["metric"] = data["variable"].str.lower().str.replace("_undefended_", "_", regex=False)
-    data = data.pivot(index=id_vars, columns="metric", values="value").fillna(0)
-
-    # ensure all columns are present - may be missing in case the data didn't
-    # have any non-zero values in this batch
-    expected_columns = [
-        "ead_amin",
-        "ead_mean",
-        "ead_amax",
-        "eael_amin",
-        "eael_mean",
-        "eael_amax",
-    ]
-    ensure_columns(data, expected_columns)
-
-    return data.reset_index()
-
-
-def ensure_columns(data, expected_columns):
-    for col in expected_columns:
-        if col not in data.columns:
-            data[col] = 0
-    return data
+def yield_expected_damages(expected_fname, *, quantiles_only=False):
+    with open(expected_fname, "rb") as file, pq.ParquetFile(file) as source:
+        columns = {name.lower(): name for name in source.schema_arrow.names}
+        if len(columns) != len(source.schema_arrow.names):
+            raise ValueError("Duplicate case-insensitive expected damage column names")
+        quantile_names = [f"ead_undefended_{suffix}" for suffix in QUANTILE_SUFFIXES]
+        required = {"uid", "hazard", "rcp", "epoch", *quantile_names}
+        if missing := required - columns.keys():
+            raise ValueError(f"Missing expected damage columns: {', '.join(sorted(missing))}")
+        loss_names = {name: name.replace("eael_", "eael_undefended_") for name in ECONOMIC_LOSS_FIELDS}
+        names = required | {"ead_undefended_estimated"}
+        if not quantiles_only:
+            names.update(loss_names.values())
+        source_columns = [columns[name] for name in sorted(names & columns.keys())]
+        for batch in source.iter_batches(batch_size=100, columns=source_columns):
+            for row in batch.to_pylist():
+                row = {name.lower(): value for name, value in row.items()}
+                if any(row[name] is None for name in ("uid", "hazard", "rcp", "epoch")):
+                    raise ValueError("Expected damage source has missing scenario or feature IDs")
+                feature_id = integer_dimension(row["uid"], "Feature ID")
+                hazard = str(row["hazard"])
+                params = {"rcp": str(row["rcp"]), "epoch": integer_dimension(row["epoch"], "Epoch")}
+                key = (feature_id, hazard, params)
+                values = parse_quantile_values(
+                    [row[name] for name in quantile_names], row.get("ead_undefended_estimated"), key,
+                )
+                losses = {
+                    name: row[column] if row.get(column) is not None and row[column] > 0 else 0
+                    for name, column in loss_names.items()
+                }
+                if values is None:
+                    if any(losses.values()):
+                        raise ValueError(f"Missing direct-damage estimate status for {key}")
+                    continue
+                if not quantiles_only:
+                    values.update(losses)
+                yield params, dict(feature_id=feature_id, hazard=hazard, **values)
 
 
 if __name__ == "__main__":
-    try:
-        input = snakemake.input
-        expected = snakemake.input.expected
-        layer = snakemake.wildcards.layer
-        output = snakemake.output
-    except NameError:
-        print("Expected to run from snakemake")
-        exit()
-
     import_results(
-        DamagesExpected, "damages_expected",
-        ["scenario", "feature"],
-        ["ead_amin", "ead_mean", "ead_amax", "eael_amin", "eael_mean", "eael_amax"],
-        yield_expected_damages(expected),
+        DamagesExpected, "damages_expected", ["scenario", "feature"],
+        EXPECTED_VALUE_FIELDS, yield_expected_damages(snakemake.input.expected),
     )
 
-    with open(str(output), "w") as fh:
-        fh.write(f"Loaded to database.\n\n")
-        fh.write(f"From:\n{input}\n\n")
+    with open(str(snakemake.output), "w") as output:
+        output.write(f"Loaded to database.\n\nFrom:\n{snakemake.input}\n\n")

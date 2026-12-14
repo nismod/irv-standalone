@@ -9,11 +9,14 @@ import {
 } from '@nismod/irv-lib/model-scenarios/state';
 import {
   scenarioDimensions,
-  scenariosForHazards,
+  scenariosForHazard,
   selectResult,
 } from '@nismod/irv-lib/model-scenarios/scenarios';
 import { selectedNetworkLayerIdsState } from './data-selection';
 import { hazardsMetadataState } from 'data-layers/hazards/state/metadata';
+import { type DamageQuantile, defaultDamageQuantile } from 'data-layers/assets/damage-quantiles';
+
+export const damageQuantileState = atom<DamageQuantile>(defaultDamageQuantile);
 
 export const damageScenarioCatalogState = atom((get) =>
   get(
@@ -29,11 +32,12 @@ export const damageScenarioState = atom((get) => {
   const available = catalog?.rows.filter((row) => metadata[row.hazard]?.has_access !== false) ?? [];
   const hazards = [...new Set(available.map((row) => row.hazard))];
   const requested = get(damageSourceState);
-  const selectedHazards =
-    requested === 'all' ? hazards : hazards.filter((hazard) => requested.includes(hazard));
-  const rows = scenariosForHazards(available, requested === 'all' ? 'all' : selectedHazards);
+  const selectedHazard = requested
+    ? (hazards.find((hazard) => hazard === requested) ?? null)
+    : (hazards[0] ?? null);
+  const rows = scenariosForHazard(available, selectedHazard);
   const result = selectResult(rows, get(modelParametersState('damages_expected')));
-  return { catalog, hazards, selectedHazards, rows, result };
+  return { catalog, hazards, selectedHazard, rows, result };
 });
 
 export const damagesFieldState = atom<FieldSpec | null>((get) => {
@@ -44,7 +48,7 @@ export const damagesFieldState = atom<FieldSpec | null>((get) => {
   return {
     fieldGroup: 'damages_expected',
     fieldDimensions: scenarioDimensions(result),
-    field: damageType === 'direct' ? 'ead_mean' : 'eael_mean',
+    field: damageType === 'direct' ? get(damageQuantileState) : 'eael_mean',
     unit: `${get(mapViewConfig).app.currency}${damageType === 'direct' ? '' : '/day'}`,
   };
 });

@@ -52,6 +52,7 @@ class ParameterStorageMigrationTests(TransactionTestCase):
         damages = self.legacy.get_model("map", "DamagesExpected").objects.create(
             scenario=scenario, feature=feature, ead_mean=42,
         )
+        self.addCleanup(self.legacy.get_model("map", "DamagesExpected").objects.filter(id=damages.id).delete)
         adaptation = self.legacy.get_model("map", "AdaptationCostBenefit").objects.create(
             parameter_set=empty, feature=feature, hazard="flood", adaptation_name="wall",
             adaptation_protection_level=50,

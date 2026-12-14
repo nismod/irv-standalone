@@ -20,7 +20,7 @@ import { TooltipContent } from '@nismod/irv-lib/map/tooltip/TooltipContent';
 import { globalStyleVariables } from 'app/theme';
 import { useIsMobile } from 'app/use-is-mobile';
 import { layerHoverStates } from 'app/state/interactions/interaction-state';
-import { damageSourceState } from '@nismod/irv-lib/state/damage-map';
+import { activeDamageHazardState } from 'app/state/damage-mapping/damage-map';
 
 import { MapLayerSelection } from './layers/MapLayerSelection';
 import { BaseMapContainer } from './BaseMap';
@@ -59,7 +59,7 @@ const AppAttributionControl = withProps(MapHudAttributionControl, {
 });
 
 const MapHudDesktopLayout = () => {
-  const currentHazard = useAtomValue(damageSourceState);
+  const currentHazard = useAtomValue(activeDamageHazardState);
 
   return (
     <MapHud left={globalStyleVariables.controlSidebarWidth}>
