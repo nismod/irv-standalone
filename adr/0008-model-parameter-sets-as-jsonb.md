@@ -34,7 +34,11 @@ the key and contents agree when reusing a set. Reports that filter or sort by
 individual parameter values may need typed expressions and indexes.
 
 Migration `map.0039` reports when backfill and validation start and how many
-sets each step processed. Any canonical-key mismatch aborts the migration before
-the old table is dropped. Rollback reconstructs the child rows from JSONB.
-Both directions preserve parameter-set IDs and result references.
+sets each step processed. It repairs canonical keys affected by the old
+conversion of large floats to integers. Other mismatches and duplicate keys
+abort the migration before the old table is dropped. Migration `map.0040`
+applies the same repair to databases that already ran the original JSONB
+migration. Rollback reconstructs the child rows from JSONB and retains
+corrected keys. Both directions preserve parameter-set IDs and result
+references.
 [Upgrade and rollback instructions](../README.md#infrastructure-tree-and-layers)

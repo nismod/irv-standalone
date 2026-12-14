@@ -90,6 +90,17 @@ class AttributeLookupViewTests(TestCase):
         self.assertEqual(first.pk, second.pk)
         self.assertEqual(second.parameters, {"gwl": 2.0, "slr": 0.5})
 
+    def test_large_parameter_values_survive_the_jsonb_round_trip(self):
+        parameters = {"coefficients": [1e23, -1e23]}
+        first = make_parameter_set("damages_expected", **parameters)
+        second = make_parameter_set("damages_expected", **parameters)
+        self.assertEqual(first.pk, second.pk)
+        exact_parameters = {"coefficients": [10**23, -(10**23)]}
+        self.assertEqual(second.parameters, exact_parameters)
+        self.assertEqual(make_parameter_set("damages_expected", **exact_parameters).pk, first.pk)
+        nearby = make_parameter_set("damages_expected", coefficients=[int(1e23), -int(1e23)])
+        self.assertNotEqual(nearby.pk, first.pk)
+
     def test_result_ids_are_unique(self):
         cases = [
             (AdaptationCostBenefit, {"adaptation_name": "wall", "adaptation_protection_level": 1.0}),

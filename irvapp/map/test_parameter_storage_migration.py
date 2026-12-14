@@ -89,6 +89,63 @@ class ParameterStorageMigrationTests(TransactionTestCase):
             {"rp_assumption": None},
         )
 
+    def test_rekeys_legacy_sets_with_large_float_parameters(self):
+        rounded = int(1e23)
+        decimal = 10**23
+        parameter_sets = self.legacy.get_model("map", "ModelParameterSet").objects
+        first = parameter_sets.create(
+            model_type="damages_expected", canonical_key=f'{{"coefficients":[{rounded},{rounded}]}}',
+        )
+        first.parameters.create(name="coefficients", value=[1e23, rounded])
+        # The first set's corrected key is still held by this second set.
+        second = parameter_sets.create(
+            model_type="damages_expected", canonical_key=f'{{"coefficients":[{decimal},{rounded}]}}',
+        )
+        second.parameters.create(name="coefficients", value=[decimal, 1e23])
+
+        self.migrate(self.after)
+        migrated_first = ModelParameterSet.for_values("damages_expected", {"coefficients": [1e23, rounded]})
+        self.assertEqual(migrated_first.pk, first.pk)
+        self.assertEqual(migrated_first.parameters, {"coefficients": [decimal, rounded]})
+        migrated_second = ModelParameterSet.for_values("damages_expected", {"coefficients": [decimal, 1e23]})
+        self.assertEqual(migrated_second.pk, second.pk)
+        self.assertEqual(migrated_second.parameters, {"coefficients": [decimal, decimal]})
+
+        self.migrate(self.before)
+        first.refresh_from_db()
+        self.assertEqual(first.canonical_key, migrated_first.canonical_key)
+        self.assertEqual(first.parameters.get(name="coefficients").value, [decimal, rounded])
+
+    def test_key_repair_rejects_duplicate_sets(self):
+        parameter_sets = self.legacy.get_model("map", "ModelParameterSet").objects
+        legacy = parameter_sets.create(
+            model_type="damages_expected", canonical_key='{"coefficient":99999999999999991611392}',
+        )
+        legacy.parameters.create(name="coefficient", value=1e23)
+        existing = parameter_sets.create(
+            model_type="damages_expected", canonical_key='{"coefficient":100000000000000000000000}',
+        )
+        existing.parameters.create(name="coefficient", value=10**23)
+        self.addCleanup(existing.delete)
+        with self.assertRaisesMessage(RuntimeError, f"Model parameter sets {legacy.pk} and {existing.pk} share a canonical key"):
+            self.migrate(self.after)
+        self.assertEqual(parameter_sets.get(pk=legacy.pk).canonical_key, legacy.canonical_key)
+        self.assertEqual(parameter_sets.get(pk=existing.pk).canonical_key, existing.canonical_key)
+
+    def test_repairs_keys_written_after_the_original_jsonb_migration(self):
+        self.migrate(self.after)
+        parameter_set = ModelParameterSet.objects.create(
+            model_type="damages_expected",
+            canonical_key='{"coefficient":99999999999999991611392}',
+            parameters={"coefficient": 1e23},
+        )
+
+        self.migrate([("map", "0040_repair_large_parameter_keys")])
+        reused = ModelParameterSet.for_values("damages_expected", {"coefficient": 1e23})
+        self.assertEqual(reused.pk, parameter_set.pk)
+        self.assertEqual(reused.canonical_key, '{"coefficient":100000000000000000000000}')
+        self.assertEqual(reused.parameters, {"coefficient": 10**23})
+
     def test_mismatch_rolls_back_and_can_be_retried(self):
         parameter_set = self.legacy.get_model("map", "ModelParameterSet").objects.create(
             model_type="damages_expected", canonical_key='{"gwl":2}',

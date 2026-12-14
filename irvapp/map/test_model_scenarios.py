@@ -84,6 +84,7 @@ class ModelScenarioTests(TestCase):
             ({"gwl": 2}, {"gwl": 2}),
             ({"gwl": 2, "epoch": None}, {"gwl": 2, "epoch": None}),
             ({"gwl": 2, "epoch": 2050, "slr": 0.5}, {"gwl": 2, "epoch": 2050, "slr": 0.5}),
+            ({"coefficient": 1e23}, {"coefficient": 10**23}),
         ]
         for amount, (stored, _) in enumerate(cases, start=1):
             self.damage(feature, stored, amount=amount)

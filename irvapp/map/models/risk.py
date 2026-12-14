@@ -1,3 +1,5 @@
+import json
+
 from django.contrib.gis.db import models
 from django.db.models import BigIntegerField, Func
 from django.db.models.lookups import Exact
@@ -62,7 +64,7 @@ class ModelParameterSet(models.Model):
         parameter_set, created = cls.objects.get_or_create(
             model_type=model_type,
             canonical_key=canonical_key,
-            defaults={"parameters": values},
+            defaults={"parameters": lambda: json.loads(canonical_key)},
         )
         if not created and canonical_parameter_key(parameter_set.parameters) != canonical_key:
             raise ValueError(f"Inconsistent existing parameter set {parameter_set.pk}.")
