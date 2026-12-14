@@ -5,6 +5,7 @@ from django.contrib.gis.geos import Point
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
 
+from map.migration_test_utils import rewind_empty_damage_schema
 from map.models import Dataset, FeatureLayer, LayerIdentity, RasterLayer
 from raster.models import RasterTileSource
 from concurrent.futures import ThreadPoolExecutor
@@ -131,7 +132,7 @@ class LayerIdentityMigrationTests(TransactionTestCase):
         LayerIdentity.objects.create(id='reserved', kind='feature')
         try:
             with self.assertRaisesRegex(RuntimeError, 'reserved'):
-                MigrationExecutor(connection).migrate(before)
+                rewind_empty_damage_schema(MigrationExecutor(connection), before)
         finally:
             executor = MigrationExecutor(connection)
             apps = executor.loader.project_state([
@@ -144,7 +145,7 @@ class LayerIdentityMigrationTests(TransactionTestCase):
         before = [('map', '0030_remove_dataset_quantity_unit'), ('raster', '0010_rastertilesource_path_template')]
         after = [('map', '0031_layeridentity'), ('raster', '0010_rastertilesource_path_template')]
         executor = MigrationExecutor(connection)
-        executor.migrate(before)
+        rewind_empty_damage_schema(executor, before)
         try:
             apps = executor.loader.project_state(before).apps
             dataset = apps.get_model('map', 'Dataset').objects.create(id='dataset', label='Dataset', group='hazards')
@@ -179,7 +180,7 @@ class LayerIdentityMigrationTests(TransactionTestCase):
         before = [('map', '0030_remove_dataset_quantity_unit'), ('raster', '0010_rastertilesource_path_template')]
         after = [('map', '0031_layeridentity'), ('raster', '0010_rastertilesource_path_template')]
         executor = MigrationExecutor(connection)
-        executor.migrate(before)
+        rewind_empty_damage_schema(executor, before)
         apps = executor.loader.project_state(before).apps
         dataset = apps.get_model('map', 'Dataset').objects.create(id='dataset', label='Dataset', group='hazards')
         source = apps.get_model('raster', 'RasterTileSource').objects.create(keys=['type'])

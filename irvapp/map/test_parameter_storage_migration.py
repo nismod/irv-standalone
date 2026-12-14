@@ -7,6 +7,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.db.models import JSONField, Value
 from django.test import TransactionTestCase
 
+from map.migration_test_utils import rewind_empty_damage_schema
 from map.model_parameters import canonical_parameter_key
 from map.models import ModelParameterSet
 
@@ -23,7 +24,8 @@ class ParameterStorageMigrationTests(TransactionTestCase):
     def setUp(self):
         executor = MigrationExecutor(connection)
         self.addCleanup(self.migrate, executor.loader.graph.leaf_nodes())
-        self.legacy = self.migrate(self.before)
+        rewind_empty_damage_schema(executor, self.before)
+        self.legacy = executor.loader.project_state(self.before).apps
 
     def test_round_trip_preserves_parameters_and_result_references(self):
         parameters = {"gwl": 2.0, "epoch": None, "config": {"members": ["2", 2, True]}}

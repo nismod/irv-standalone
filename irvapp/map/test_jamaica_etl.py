@@ -10,10 +10,12 @@ from unittest.mock import patch
 
 from django.contrib.gis.geos import Point
 from django.db import IntegrityError, connection, transaction
+from django.db.migrations.exceptions import IrreversibleError
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
 
 from map.damage_quantiles import DAMAGE_PERCENTILES, DAMAGE_QUANTILE_FIELDS
+from map.migration_test_utils import rewind_empty_damage_schema
 from map.models import AdaptationCostBenefit, DamagesExpected, DamagesRp, Feature, FeatureLayer, HazardScenario
 from map.test_hazard_scenario_migration import restore_schema_without_damage_fixtures
 
@@ -274,7 +276,10 @@ class DamageQuantileCutoverTests(ParquetFixture, TransactionTestCase):
         from backfill_damage_quantiles import main
 
         self.addCleanup(restore_schema_without_damage_fixtures)
-        legacy = self.migrate("0040_repair_large_parameter_keys")
+        target = [("map", "0040_repair_large_parameter_keys")]
+        executor = MigrationExecutor(connection)
+        rewind_empty_damage_schema(executor, target)
+        legacy = executor.loader.project_state(target).apps
         layer = FeatureLayer.objects.create(layer_name="roads", sector="transport", subsector="road", asset_type="edge")
         feature = Feature.objects.create(layer=layer, string_id="road", properties={}, geom=Point(1, 2, srid=4326))
         parameters = {"rcp": "4.5", "epoch": 2050}
@@ -331,8 +336,12 @@ class DamageQuantileCutoverTests(ParquetFixture, TransactionTestCase):
         self.assertIn("damages_rp: updating matched results", progress.getvalue())
         self.assertIn("Damage quantile backfill committed", progress.getvalue())
         previous = self.migrate("0042_require_damage_quantiles")
+        with self.assertRaisesMessage(IrreversibleError, "map.0042_require_damage_quantiles"):
+            self.migrate("0041_add_damage_quantiles")
         self.assertEqual(previous.get_model("map", "DamagesExpected").objects.get(id=expected.id).mean_damage_for_aggregation, 25)
         self.migrate("0043_remove_damage_aggregation_mean")
+        with self.assertRaisesMessage(IrreversibleError, "map.0043_remove_damage_aggregation_mean"):
+            self.migrate("0042_require_damage_quantiles")
         with connection.cursor() as cursor:
             columns = connection.introspection.get_table_description(cursor, "damages_expected")
             self.assertNotIn("mean_damage_for_aggregation", {column.name for column in columns})

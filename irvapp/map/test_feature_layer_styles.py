@@ -5,6 +5,7 @@ from django.db.models.deletion import ProtectedError
 from django.test import TestCase, TransactionTestCase
 from rest_framework.test import APIClient
 
+from map.migration_test_utils import rewind_empty_damage_schema
 from map.models import FeatureLayer, FeatureLayerStyle
 
 
@@ -43,7 +44,7 @@ class FeatureLayerStyleMigrationTests(TransactionTestCase):
     def test_migration_links_matching_styles_and_preserves_unmatched(self):
         executor = MigrationExecutor(connection)
         self.addCleanup(lambda: MigrationExecutor(connection).migrate(MigrationExecutor(connection).loader.graph.leaf_nodes()))
-        executor.migrate([self.migrate_from])
+        rewind_empty_damage_schema(executor, [self.migrate_from])
         old_apps = executor.loader.project_state([self.migrate_from]).apps
         Identity = old_apps.get_model("map", "LayerIdentity")
         Layer = old_apps.get_model("map", "FeatureLayer")
@@ -73,7 +74,7 @@ class FeatureLayerStylePermissionMigrationTests(TransactionTestCase):
         before = ("map", "0033_feature_layer_styles")
         after = ("map", "0034_feature_layer_style_permissions")
         self.addCleanup(lambda: MigrationExecutor(connection).migrate(MigrationExecutor(connection).loader.graph.leaf_nodes()))
-        MigrationExecutor(connection).migrate([before])
+        rewind_empty_damage_schema(MigrationExecutor(connection), [before])
         from django.contrib.auth.models import Group, Permission
         from django.contrib.contenttypes.models import ContentType
 

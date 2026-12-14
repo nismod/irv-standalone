@@ -174,8 +174,8 @@ ran the original JSONB migration.
 For an existing damage database awaiting the quantile backfill, rehearse
 migrations `map.0041` through `map.0043` on staging with the Parquet files
 described in the [ETL guide](etl/README.md#jamaica-database-import).
-Back up the database and pause app and ETL writers before cutover. From `etl`
-with the ETL environment configured for the target database, run:
+Pause app and ETL writers and take a database backup before cutover. From
+`etl` with the ETL environment configured for the target database, run:
 
 ```sh
 python ../irvapp/manage.py migrate map 0041
@@ -188,8 +188,13 @@ reads and matches results, reports unmatched input and uncovered results, and
 can be rerun. Migration `map.0042` requires complete coverage. Migration
 `map.0043` removes the expected-damage mean used for hazard totals. Databases
 that already applied `map.0042` can apply `map.0043` directly. Verify matched
-results on staging, then release the matching backend and frontend. Use the
-database backup to recover the removed values if the release is rolled back.
+results on staging, then release the matching backend and frontend.
+
+Migrations `map.0042` and `map.0043` are irreversible. Rehearse rollback on
+staging by restoring the pre-cutover database backup and verifying damage
+results with the previous backend and frontend. For a production rollback,
+pause app and ETL writers, restore that backup, then restart the previous
+release. Reconcile any writes made after the backup before resuming traffic.
 
 Damage responses expose five `damage_q*` fields for direct damages. The
 attribute and ranking endpoints require the selected hazard code and its

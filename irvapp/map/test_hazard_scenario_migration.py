@@ -9,6 +9,7 @@ from django.test import TransactionTestCase
 from rest_framework.test import APIClient
 
 from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS
+from map.migration_test_utils import rewind_empty_damage_schema
 
 
 def restore_schema_without_damage_fixtures():
@@ -25,7 +26,7 @@ class HazardScenarioMigrationTests(TransactionTestCase):
         after = [("map", "0037_domain_layers_and_hazard_scenarios")]
         executor = MigrationExecutor(connection)
         self.addCleanup(restore_schema_without_damage_fixtures)
-        executor.migrate(before)
+        rewind_empty_damage_schema(executor, before)
         apps = executor.loader.project_state(before).apps
         Dataset = apps.get_model("map", "Dataset")
         LayerIdentity = apps.get_model("map", "LayerIdentity")
@@ -126,7 +127,7 @@ class ExpectedDamageProtectionMigrationTests(TransactionTestCase):
         after = [("map", "0038_remove_expected_damage_protection_standard")]
         executor = MigrationExecutor(connection)
         self.addCleanup(restore_schema_without_damage_fixtures)
-        executor.migrate(before)
+        rewind_empty_damage_schema(executor, before)
         apps = executor.loader.project_state(before).apps
         identity = apps.get_model("map", "LayerIdentity").objects.create(id="roads", kind="feature")
         layer = apps.get_model("map", "FeatureLayer").objects.create(

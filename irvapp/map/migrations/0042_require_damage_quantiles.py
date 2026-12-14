@@ -31,7 +31,8 @@ class Migration(migrations.Migration):
     dependencies = [("map", "0041_add_damage_quantiles")]
 
     operations = [
-        migrations.RunPython(check_coverage, migrations.RunPython.noop),
+        # Restoring the dropped damage summaries requires the pre-cutover backup.
+        migrations.RunPython(check_coverage),
         migrations.AddConstraint("damagesexpected", quantile_constraint("damages_expected")),
         migrations.AddConstraint("damagesrp", quantile_constraint("damages_rp")),
         migrations.RenameField("damagesexpected", "ead_mean", "mean_damage_for_aggregation"),
