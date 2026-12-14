@@ -6,7 +6,7 @@ import { dataParamState, syncExternalConfigState } from '@nismod/irv-lib/state/d
 import { damageSourceState, damageTypeState } from '@nismod/irv-lib/state/damage-map';
 import { mapViewConfig } from '@nismod/irv-lib/state/map-view/map-view-config';
 import { networksStyleState, selectedNetworkLayerIdsState } from './data-selection';
-import { damageScenarioState, damagesFieldState } from './damage-scenarios';
+import { damageQuantileState, damageScenarioState, damagesFieldState } from './damage-scenarios';
 import { getAssetDataFormats } from 'data-layers/assets/data-formats';
 import { adaptationFieldSpecState, adaptationFieldState } from './layer';
 import {
@@ -19,7 +19,7 @@ import { hazardSelectionState } from 'data-layers/hazards/state/data-selection';
 import { matchRasterScenario } from 'data-layers/hazards/raster-scenario';
 import { HAZARD_SOURCE } from 'data-layers/hazards/source';
 import { hazardsMetadataState, hazardsMapOrderState } from 'data-layers/hazards/state/metadata';
-import { hazardDomainState } from 'data-layers/hazards/state/domains';
+import { hazardDomainState, type HazardDomains } from 'data-layers/hazards/state/domains';
 import { hazardVisibilityState } from 'data-layers/hazards/state/hazard-visibility';
 import type { RasterLayer } from '@nismod/irv-lib/api-client';
 
@@ -113,143 +113,69 @@ describe('model scenario query flow', () => {
     expect(store.get(adaptationFieldSpecState).unit).toBeUndefined();
   });
 
-  it('activates each matching all-hazard raster using its own parameters', () => {
+  it('synchronises only the selected raster when hazard parameters differ', () => {
     const store = createStore();
-    store.set(damageSourceState, 'all');
-    store.set(
-      hazardsMetadataState as PrimitiveAtom<Record<string, RasterLayer>>,
-      Object.fromEntries(
-        ['coastal', 'fluvial', 'pluvial', 'wind'].map((id) => [
-          id,
-          { id, has_access: true } as RasterLayer,
-        ]),
-      ),
-    );
-    store.set(hazardsMapOrderState as PrimitiveAtom<string[]>, [
-      'coastal',
-      'fluvial',
-      'pluvial',
-      'wind',
-    ]);
     const hazardDomains = {
-      coastal: {
-        paramDefaults: { SLR: 0, RP: 100 },
-        paramDomains: { SLR: [0, 20], RP: [100, 500] },
-      },
-      fluvial: {
-        paramDefaults: { GWL: 2, RP: 100 },
-        paramDomains: { GWL: [2, 3], RP: [100, 500] },
-      },
-      pluvial: { paramDefaults: { GWL: 2, RP: 100 }, paramDomains: { GWL: [2], RP: [100] } },
-      wind: { paramDefaults: { GWL: 2 }, paramDomains: { GWL: [2, 3] } },
+      coastal: { paramDefaults: { SLR: 0 }, paramDomains: { SLR: [0, 20] } },
+      fluvial: { paramDefaults: { GWL: 2 }, paramDomains: { GWL: [2, 3] } },
     };
-    store.set(hazardSelectionState('wind'), true);
     const ops = { get: store.get, set: store.set };
-    damageSourceStateEffect(ops, {
-      scenario: {
-        hazard: 'all',
-        parameters: { SLR: 20, GWL: 3 },
-        hazard_parameters: { coastal: { SLR: 20 }, fluvial: { GWL: 3 }, pluvial: { GWL: 3 } },
-      },
-      hazardDomains,
-    });
-    expect(store.get(hazardVisibilityState)).toEqual({
-      coastal: true,
-      fluvial: true,
-      pluvial: false,
-      wind: false,
-    });
-    expect(store.get(dataParamState({ group: 'coastal', param: 'SLR' }))).toBe(20);
-    expect(store.get(dataParamState({ group: 'fluvial', param: 'GWL' }))).toBe(3);
+    store.set(hazardSelectionState('fluvial'), true);
 
     damageSourceStateEffect(ops, {
-      scenario: { hazard: 'coastal', parameters: { SLR: 0 } },
+      scenario: { hazard: 'coastal', parameters: { SLR: 20 } },
       hazardDomains,
     });
     expect(store.get(hazardSelectionState('coastal'))).toBe(true);
     expect(store.get(hazardSelectionState('fluvial'))).toBe(false);
-    damageSourceStateEffect(ops, { scenario: null, hazardDomains });
-    expect(store.get(hazardSelectionState('coastal'))).toBe(false);
-  });
+    expect(store.get(dataParamState({ group: 'coastal', param: 'SLR' }))).toBe(20);
 
-  it('limits shared-schema all-hazard rasters to the damage scope and accessible datasets', () => {
-    const store = createStore();
-    store.set(hazardsMetadataState as PrimitiveAtom<Record<string, RasterLayer>>, {
-      fluvial: { id: 'fluvial', has_access: true } as RasterLayer,
-      coastal: { id: 'coastal', has_access: false } as RasterLayer,
-      wind: { id: 'wind', has_access: true } as RasterLayer,
+    damageSourceStateEffect(ops, {
+      scenario: { hazard: 'fluvial', parameters: { GWL: 3 } },
+      hazardDomains,
     });
-    store.set(hazardsMapOrderState as PrimitiveAtom<string[]>, ['fluvial', 'coastal', 'wind']);
-    const config = { paramDefaults: { GWL: 2 }, paramDomains: { GWL: [2, 3] } };
-    damageSourceStateEffect(
-      { get: store.get, set: store.set },
-      {
-        scenario: { hazard: 'all', parameters: { GWL: 3 } },
-        hazards: ['fluvial', 'coastal'],
-        hazardDomains: { fluvial: config, coastal: config, wind: config },
-      },
-    );
-    expect(store.get(hazardVisibilityState)).toEqual({ fluvial: true, wind: false });
+    expect(store.get(hazardSelectionState('coastal'))).toBe(false);
+    expect(store.get(hazardSelectionState('fluvial'))).toBe(true);
     expect(store.get(dataParamState({ group: 'fluvial', param: 'GWL' }))).toBe(3);
+
+    damageSourceStateEffect(ops, { scenario: null, hazardDomains });
+    expect(store.get(hazardSelectionState('fluvial'))).toBe(false);
   });
 
-  it('uses the combined all-hazard controls to request exact per-hazard scenarios', async () => {
+  it('selects and queries one hazard, with its own damage and raster scope', async () => {
     vi.spyOn(api, 'mapModelScenariosList').mockResolvedValue({
       data: [
-        ...[0, 20].map((SLR) => ({
-          hazard: 'coastal',
-          parameters: { SLR },
-        })),
-        ...['fluvial', 'pluvial'].flatMap((hazard) =>
-          [2, 3].map((GWL) => ({
-            hazard,
-            parameters: { GWL },
-          })),
-        ),
+        ...[0, 20].map((SLR) => ({ hazard: 'coastal', parameters: { SLR } })),
+        ...[2, 3].map((GWL) => ({ hazard: 'fluvial', parameters: { GWL } })),
       ],
     } as never);
     const store = createStore();
-    store.set(damageSourceState, 'all');
+    store.set(hazardsMetadataState as PrimitiveAtom<Record<string, RasterLayer>>, {
+      coastal: { id: 'coastal', label: 'Coastal flooding', has_access: true } as RasterLayer,
+      fluvial: { id: 'fluvial', label: 'River flooding', has_access: true } as RasterLayer,
+    });
+    for (const hazard of ['coastal', 'fluvial']) {
+      store.set(hazardSelectionState(hazard), true);
+    }
     subscriptions.push(store.sub(damagesFieldState, () => {}));
     await vi.waitFor(() => expect(store.get(damagesFieldState)).not.toBeNull());
-    store.set(modelParametersState('damages_expected'), { SLR: 20, GWL: 3 });
-    // The damage catalogue defines "all", even if other hazard rasters exist.
-    const metadata = {
-      coastal: { label: 'Coastal flooding' },
-      fluvial: { label: 'River flooding' },
-      pluvial: { label: 'Surface flooding' },
-      wind: { label: 'Wind' },
-    };
-    const label = () => {
-      const field = store.get(damagesFieldState);
-      return getAssetDataFormats(field, metadata).getDataLabel(field);
-    };
-    expect(label()).toBe('Direct Damages (All Hazards)');
-    store.set(damageSourceState, ['coastal', 'fluvial', 'pluvial']);
-    expect(label()).toBe('Direct Damages (All Hazards)');
+    expect(store.get(damageScenarioState).selectedHazard).toBe('coastal');
+    expect(store.get(hazardVisibilityState)).toEqual({ coastal: true });
+
+    store.set(damageSourceState, 'fluvial');
+    store.set(modelParametersState('damages_expected'), { GWL: 3 });
+    expect(store.get(damagesFieldState)).toMatchObject({
+      field: 'damage_q50',
+      fieldDimensions: { hazard: 'fluvial', parameters: { GWL: 3 } },
+    });
+    expect(store.get(hazardVisibilityState)).toEqual({ fluvial: true });
+    store.set(damageQuantileState, 'damage_q95');
+    const field = store.get(damagesFieldState);
+    expect(getAssetDataFormats(field, store.get(hazardsMetadataState)).getDataLabel(field)).toBe(
+      'Direct Damages (River flooding, P95)',
+    );
     store.set(damageTypeState, 'indirect');
-    expect(label()).toBe('Economic Losses (All Hazards)');
-    store.set(damageTypeState, 'direct');
-    expect(store.get(damagesFieldState).fieldDimensions).toEqual({
-      hazard: 'all',
-      parameters: { SLR: 20, GWL: 3 },
-      hazard_parameters: { coastal: { SLR: 20 }, fluvial: { GWL: 3 }, pluvial: { GWL: 3 } },
-    });
-    store.set(damageSourceState, ['fluvial', 'pluvial']);
-    expect(label()).toBe('Direct Damages (River flooding + Surface flooding)');
-    expect(store.get(damageScenarioState).selectedHazards).toEqual(['fluvial', 'pluvial']);
-    expect(store.get(damagesFieldState).fieldDimensions).toEqual({
-      parameters: { GWL: 3 },
-      hazard_parameters: { fluvial: { GWL: 3 }, pluvial: { GWL: 3 } },
-    });
-    store.set(damageSourceState, []);
-    expect(store.get(damagesFieldState)).toBeNull();
-    store.set(damageSourceState, ['coastal']);
-    expect(label()).toBe('Direct Damages (Coastal flooding)');
-    expect(store.get(damagesFieldState).fieldDimensions).toEqual({
-      hazard: 'coastal',
-      parameters: { SLR: 20 },
-    });
+    expect(store.get(damagesFieldState).field).toBe('eael_mean');
   });
 
   it('drops a restricted persisted hazard without selecting a different hazard', async () => {
@@ -263,11 +189,11 @@ describe('model scenario query flow', () => {
     store.set(hazardsMetadataState as PrimitiveAtom<Record<string, RasterLayer>>, {
       coastal: { id: 'coastal', has_access: false } as RasterLayer,
     });
-    store.set(damageSourceState, ['coastal']);
+    store.set(damageSourceState, 'coastal');
     subscriptions.push(store.sub(damagesFieldState, () => {}));
     await vi.waitFor(() => expect(store.get(damageScenarioState).hazards).toEqual(['fluvial']));
     expect(store.get(damagesFieldState)).toBeNull();
-    expect(store.get(damageScenarioState).selectedHazards).toEqual([]);
+    expect(store.get(damageScenarioState).selectedHazard).toBeNull();
   });
 
   it('revalidates an active selection when permissions change while the catalogue is cached', async () => {
@@ -277,7 +203,7 @@ describe('model scenario query flow', () => {
     const store = createStore();
     const metadata = hazardsMetadataState as PrimitiveAtom<Record<string, RasterLayer>>;
     store.set(metadata, { coastal: { id: 'coastal', has_access: true } as RasterLayer });
-    store.set(damageSourceState, ['coastal']);
+    store.set(damageSourceState, 'coastal');
     subscriptions.push(store.sub(damagesFieldState, () => {}));
     await vi.waitFor(() =>
       expect(store.get(damagesFieldState)?.fieldDimensions.hazard).toBe('coastal'),
@@ -339,7 +265,7 @@ describe('model scenario query flow', () => {
   it('links matching raster dimensions and hides incompatible scenarios', () => {
     const store = createStore();
     const ops = { get: store.get, set: store.set };
-    const hazardDomains = {
+    const hazardDomains: HazardDomains = {
       heat: {
         paramDefaults: { gwl: 1.5, slr: 0, returnPeriod: 100 },
         paramDomains: { gwl: [1.5, 2], slr: [0, 0.5], returnPeriod: [100, 500] },
@@ -507,7 +433,7 @@ describe('model scenario query flow', () => {
     });
     await vi.waitFor(() => expect(store.get(damagesFieldState)).not.toBeNull());
     store.set(modelParametersState('damages_expected'), { slr: 1, gwl: 4 });
-    store.set(damageSourceState, ['heat']);
+    store.set(damageSourceState, 'heat');
     expect(store.get(damagesFieldState).fieldDimensions).toEqual({
       hazard: 'heat',
       parameters: { gwl: 4, slr: 1 },

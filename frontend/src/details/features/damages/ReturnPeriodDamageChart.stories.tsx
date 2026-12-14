@@ -12,7 +12,8 @@ import {
 function chartArgs(scenarios: Record<string, unknown>[], series: string) {
   return {
     data: { table: returnPeriodDamageRows(scenarios) },
-    field_key: 'damage_mean',
+    field_key: 'damage_q50',
+    quantiles: true,
     field_title: 'Damage (J$)',
     seriesField: parameterField(series),
     seriesTitle: parameterLabel(series),

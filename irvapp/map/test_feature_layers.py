@@ -8,6 +8,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
 from rest_framework.test import APIClient
 
+from map.migration_test_utils import rewind_empty_damage_schema
 from map.models import Dataset, FeatureLayer, LayerIdentity
 
 
@@ -86,7 +87,7 @@ class FeatureLayerMigrationTests(TransactionTestCase):
         before = [('map', '0028_remove_dataset_colours'), ('raster', '0010_rastertilesource_path_template')]
         after = [('map', '0029_remove_dataset_display_order_and_more'), ('raster', '0010_rastertilesource_path_template')]
         executor = MigrationExecutor(connection)
-        executor.migrate(before)
+        rewind_empty_damage_schema(executor, before)
         apps = executor.loader.project_state(before).apps
         Dataset = apps.get_model('map', 'Dataset')
         Dataset.objects.create(id='empty', label='Empty', group='infrastructure', stacking_order=7, display_order=4)
@@ -104,7 +105,7 @@ class FeatureLayerMigrationTests(TransactionTestCase):
         before = [('map', '0028_remove_dataset_colours'), ('raster', '0010_rastertilesource_path_template')]
         after = [('map', '0029_remove_dataset_display_order_and_more'), ('raster', '0010_rastertilesource_path_template')]
         executor = MigrationExecutor(connection)
-        executor.migrate(before)
+        rewind_empty_damage_schema(executor, before)
         apps = executor.loader.project_state(before).apps
         Dataset = apps.get_model('map', 'Dataset')
         Layer = apps.get_model('map', 'FeatureLayer')

@@ -118,7 +118,11 @@ erDiagram
         bigint id
         bigint scenario_id PK
         bigint feature_id PK
-        float ead_mean
+        float damage_q05
+        float damage_q25
+        float damage_q50
+        float damage_q75
+        float damage_q95
     }
     DAMAGES_RP {
         bigint id
@@ -126,6 +130,11 @@ erDiagram
         bigint feature_id PK
         int rp PK
         float exposure
+        float damage_q05
+        float damage_q25
+        float damage_q50
+        float damage_q75
+        float damage_q95
     }
     SYNTHETIC_DATA_RUN {
         string name PK

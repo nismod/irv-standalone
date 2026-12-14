@@ -3,7 +3,7 @@ from typing import cast
 
 from django.core.exceptions import FieldError
 from django.contrib.gis.db.models.functions import AsWKT, Envelope
-from django.db.models import ExpressionWrapper, F, FloatField, Q, Sum, Value
+from django.db.models import ExpressionWrapper, F, FloatField, Q, Value
 from drf_spectacular.utils import (
     OpenApiParameter,
     OpenApiResponse,
@@ -16,6 +16,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS
 from map.model_parameters import canonical_parameter_key
 from map.permissions import accessible_feature_layers, inaccessible_hazard_ids
 from map.serializers import (
@@ -35,6 +36,9 @@ from .pagination import FastAPIPagination
 from .mixins import FieldGroupQueryParsingMixin
 
 
+EXPECTED_DAMAGE_FIELDS = (*DAMAGE_QUANTILE_FIELDS, "eael_amin", "eael_mean", "eael_amax")
+
+
 def parameter_filter(model_type, parameters):
     return {
         "parameter_set__model_type": model_type,
@@ -43,17 +47,10 @@ def parameter_filter(model_type, parameters):
 
 
 def expected_damage_filter(dimensions, restricted_hazards):
-    """Match exactly one selected scenario per hazard before summing results."""
-    selections = dimensions.get("hazard_parameters")
-    if selections is None:
-        selection = Q(**parameter_filter("damages_expected", dimensions["parameters"]))
-    else:
-        selection = Q(pk__in=[])
-        for hazard, parameters in selections.items():
-            selection |= Q(hazard_id=hazard, **parameter_filter("damages_expected", parameters))
-    scenarios = HazardScenario.objects.filter(selection).exclude(hazard_id__in=restricted_hazards)
-    if dimensions.get("hazard") not in (None, "all"):
-        scenarios = scenarios.filter(hazard_id=dimensions["hazard"])
+    scenarios = HazardScenario.objects.filter(
+        hazard_id=dimensions["hazard"],
+        **parameter_filter("damages_expected", dimensions["parameters"]),
+    ).exclude(hazard_id__in=restricted_hazards)
     return Q(scenario_id__in=list(scenarios.values_list("id", flat=True)))
 
 
@@ -210,6 +207,9 @@ class SortedFeaturesView(FieldGroupQueryParsingMixin, APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        if field_group == "damages_expected" and field not in EXPECTED_DAMAGE_FIELDS:
+            return Response({"field": ["Invalid field for damages_expected."]}, status=status.HTTP_400_BAD_REQUEST)
+
         field_params, field_params_error = self._parse_parameters(
             field_group, field, parameters_data
         )
@@ -230,16 +230,10 @@ class SortedFeaturesView(FieldGroupQueryParsingMixin, APIView):
                     **base_filters,
                 ).annotate(
                     bbox_wkt=AsWKT(Envelope("feature__geom")),
+                    value=F(field),
                 )
-                if dimensions.get("hazard") not in (None, "all"):
-                    query = query.annotate(value=F(field))
-                else:
-                    query = query.values(
-                        "feature_id",
-                        "feature__string_id",
-                        "feature__layer_id",
-                        "bbox_wkt",
-                    ).annotate(value=Sum(field))
+                if field in DAMAGE_QUANTILE_FIELDS:
+                    query = query.filter(value__isnull=False)
             elif field_group == "adaptation":
                 query = AdaptationCostBenefit.objects.filter(
                     **base_filters,
@@ -282,27 +276,11 @@ class SortedFeaturesView(FieldGroupQueryParsingMixin, APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if field_group == "damages_expected" and dimensions.get("hazard") not in (None, "all"):
-            query = query.values(
-                "feature_id",
-                "feature__string_id",
-                "feature__layer_id",
-                "bbox_wkt",
-                "value",
-            )
-        elif field_group == "adaptation":
-            query = query.values(
-                "feature_id",
-                "feature__string_id",
-                "feature__layer_id",
-                "bbox_wkt",
-                "value",
-            )
+        query = query.values("feature_id", "feature__string_id", "feature__layer_id", "bbox_wkt", "value")
 
         paginator = self.pagination_class()
-        page = paginator.paginate_queryset(
-            query.order_by("-value"), request, view=self
-        )
+        ordering = ("-value", "feature_id") if field in DAMAGE_QUANTILE_FIELDS else ("-value",)
+        page = paginator.paginate_queryset(query.order_by(*ordering), request, view=self)
         rows = self._serialize_rows(page)
         serializer = self.serializer_class(rows, many=True)
         return paginator.get_paginated_response(serializer.data)
@@ -496,6 +474,9 @@ class AttributeLookupView(FieldGroupQueryParsingMixin, APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        if field_group == "damages_expected" and field not in EXPECTED_DAMAGE_FIELDS:
+            return Response({"field": ["Invalid field for damages_expected."]}, status=status.HTTP_400_BAD_REQUEST)
+
         field_params, field_params_error = self._parse_parameters(
             field_group, field, parameters_data
         )
@@ -520,28 +501,7 @@ class AttributeLookupView(FieldGroupQueryParsingMixin, APIView):
                 feature_id__in=base_feature_ids,
             )
 
-            if dimensions.get("hazard") not in (None, "all"):
-                try:
-                    lookup = dict(query.values_list("feature_id", field))
-                except FieldError:
-                    return Response(
-                        {"field": ["Invalid field for damages_expected."]},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
-            else:
-                try:
-                    value_rows = query.values("feature_id").annotate(
-                        value=Sum(field)
-                    )
-                except FieldError:
-                    return Response(
-                        {"field": ["Invalid field for damages_expected."]},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
-                lookup = {
-                    row["feature_id"]: row["value"]
-                    for row in value_rows
-                }
+            lookup = dict(query.values_list("feature_id", field))
 
         elif field_group == "adaptation":
             query = AdaptationCostBenefit.objects.filter(

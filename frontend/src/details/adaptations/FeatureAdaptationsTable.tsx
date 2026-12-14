@@ -4,11 +4,12 @@ import { IconButton, TableCell, Typography } from '@mui/material';
 import { Box } from '@mui/system';
 import { ExpandableRow } from '@nismod/irv-lib/asset-list/ExpandableRow';
 import { SortedAssetTable } from '@nismod/irv-lib/asset-list/SortedAssetTable';
-import { ListFeature } from '@nismod/irv-lib/asset-list/use-sorted-features';
+import type { LayerSpec, ListFeature } from '@nismod/irv-lib/asset-list/use-sorted-features';
 import { getAssetDataFormats } from 'data-layers/assets/data-formats';
 import { FeatureSidebarContent } from 'details/features/FeatureSidebarContent';
 import { BoundingBox, extendBbox } from '@nismod/irv-lib/bounding-box';
 import { colorMap } from '@nismod/irv-lib/color-map';
+import type { FieldSpec } from '@nismod/irv-lib/data-map/view-layers';
 import { mapFitBoundsState } from '@nismod/irv-lib/map/MapBoundsFitter';
 import { ColorBox } from '@nismod/irv-lib/map/tooltip/content/ColorBox';
 import { useCallback, useMemo } from 'react';
@@ -31,6 +32,18 @@ const JAMAICA_BBOX: BoundingBox = [-79.61792, 16.788765, -74.575195, 19.487308];
 export const FeatureAdaptationsTable = () => {
   const layerSpec = useAtomValue(adaptationLayerSpecState);
   const fieldSpec = useAtomValue(adaptationFieldSpecState);
+  if (!fieldSpec) return <Typography>No adaptation scenario selected.</Typography>;
+
+  return <RankedAdaptationAssets layerSpec={layerSpec} fieldSpec={fieldSpec} />;
+};
+
+export const RankedAdaptationAssets = ({
+  layerSpec,
+  fieldSpec,
+}: {
+  layerSpec: LayerSpec;
+  fieldSpec: FieldSpec;
+}) => {
   const colorSpec = useAtomValue(adaptationColorSpecState);
   const hazardsMetadata = useAtomValue(hazardsMetadataState);
 
@@ -49,7 +62,6 @@ export const FeatureAdaptationsTable = () => {
   );
 
   const colorFn = useMemo(() => colorMap(colorSpec), [colorSpec]);
-  if (!fieldSpec) return <Typography>No adaptation scenario selected.</Typography>;
   const { getDataLabel, getValueFormatted } = getAssetDataFormats(fieldSpec, hazardsMetadata);
 
   return (

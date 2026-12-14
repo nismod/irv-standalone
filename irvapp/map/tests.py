@@ -9,6 +9,7 @@ from rest_framework.test import APIRequestFactory
 from rest_framework.test import APIClient
 from raster.models import RasterTileSource
 
+from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS
 from map.models import (
     AdaptationCostBenefit,
     DamagesExpected,
@@ -125,21 +126,21 @@ class AttributeLookupViewTests(TestCase):
                 with self.assertRaises(IntegrityError), transaction.atomic():
                     model.objects.create(id=result.id, **storm, **values)
 
-    def test_damages_expected_lookup_with_hazard_all_aggregates(self):
+    def test_damage_lookup_uses_only_the_selected_hazard(self):
         DamagesExpected.objects.create(
             scenario=HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_1,
-            ead_mean=10.0,
+            **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 2.0),
         )
         DamagesExpected.objects.create(
             scenario=HazardScenario.for_values("storm", "damages_expected", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_1,
-            ead_mean=5.0,
+            **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 1.0),
         )
         DamagesExpected.objects.create(
             scenario=HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_2,
-            ead_mean=7.0,
+            **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 7.0),
         )
 
         response = self.client.post(
@@ -148,11 +149,11 @@ class AttributeLookupViewTests(TestCase):
             format="json",
             QUERY_STRING=(
                 "layer=roads"
-                "&field=ead_mean"
+                "&field=damage_q50"
                 "&dimensions="
                 + json.dumps(
                     {
-                        "hazard": "all",
+                        "hazard": "flood",
                         "parameters": {"rcp": "8.5", "epoch": 2050},
                     }
                 )
@@ -160,15 +161,36 @@ class AttributeLookupViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()[str(self.feature_1.id)], 15.0)
+        self.assertEqual(response.json()[str(self.feature_1.id)], 2.0)
         self.assertEqual(response.json()[str(self.feature_2.id)], 7.0)
         self.assertIsNone(response.json()["999999"])
+
+    def test_damage_queries_require_an_explicit_single_hazard(self):
+        for dimensions in (
+            {"parameters": {}},
+            {"hazard": ["flood", "storm"], "parameters": {}},
+            {"hazard": "all", "parameters": {}},
+            {"parameters": {}, "hazard_parameters": {"flood": {}, "storm": {}}},
+            {"hazard": "flood", "parameters": {}, "hazard_parameters": {"storm": {}}},
+        ):
+            with self.subTest(dimensions=dimensions):
+                query = {"layer": "roads", "field": "damage_q95", "dimensions": json.dumps(dimensions)}
+                listing = self.client.get("/map/features/sorted-by/damages_expected", query)
+                lookup = self.client.post(
+                    "/map/attributes/damages_expected",
+                    {"ids": [self.feature_1.id]},
+                    format="json",
+                    query_params=query,
+                )
+                for response in (listing, lookup):
+                    self.assertEqual(response.status_code, 400)
+                    self.assertTrue({"hazard", "hazard_parameters"} & response.json().keys())
 
     def test_damages_expected_lookup_accepts_list_body(self):
         DamagesExpected.objects.create(
             scenario=HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_1,
-            ead_mean=10.0,
+            **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 10.0),
         )
 
         response = self.client.post(
@@ -177,7 +199,7 @@ class AttributeLookupViewTests(TestCase):
             format="json",
             QUERY_STRING=(
                 "layer=roads"
-                "&field=ead_mean"
+                "&field=damage_q50"
                 "&dimensions="
                 + json.dumps(
                     {
@@ -195,7 +217,7 @@ class AttributeLookupViewTests(TestCase):
         DamagesExpected.objects.create(
             feature=self.feature_1,
             scenario=HazardScenario.for_values("flood", "damages_expected", {"gwl": 2.0, "slr": 0.5}),
-            ead_mean=12.0,
+            **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 12.0),
         )
 
         response = self.client.post(
@@ -203,7 +225,7 @@ class AttributeLookupViewTests(TestCase):
             data={"ids": [self.feature_1.id]},
             format="json",
             QUERY_STRING=(
-                "layer=roads&field=ead_mean&dimensions="
+                "layer=roads&field=damage_q50&dimensions="
                 + json.dumps(
                     {
                         "hazard": "flood",
@@ -220,7 +242,7 @@ class AttributeLookupViewTests(TestCase):
             "/map/features/sorted-by/damages_expected",
             {
                 "layer": "roads",
-                "field": "ead_mean",
+                "field": "damage_q50",
                 "dimensions": json.dumps({
                     "hazard": "flood",
                     "parameters": {"gwl": 2, "slr": 0.5},
@@ -480,29 +502,29 @@ class FeatureRouteTests(TestCase):
         DamagesExpected.objects.create(
             scenario=HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_1,
-            ead_mean=10.0,
+            **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 10.0),
         )
         DamagesExpected.objects.create(
             scenario=HazardScenario.for_values("storm", "damages_expected", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_1,
-            ead_mean=5.0,
+            **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 50.0),
         )
         DamagesExpected.objects.create(
             scenario=HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_2,
-            ead_mean=7.0,
+            **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 7.0),
         )
 
         response = self.client.get(
             "/map/features/sorted-by/damages_expected",
             {
                 "layer": "roads",
-                "field": "ead_mean",
+                "field": "damage_q50",
                 "page": 1,
                 "size": 1,
                 "dimensions": json.dumps(
                     {
-                        "hazard": "all",
+                        "hazard": "flood",
                         "parameters": {"rcp": "8.5", "epoch": 2050},
                     }
                 ),
@@ -515,7 +537,7 @@ class FeatureRouteTests(TestCase):
         self.assertEqual(response.json()["size"], 1)
         self.assertEqual(response.json()["pages"], 2)
         self.assertEqual(response.json()["items"][0]["id"], self.feature_1.id)
-        self.assertEqual(response.json()["items"][0]["value"], 15.0)
+        self.assertEqual(response.json()["items"][0]["value"], 10.0)
 
     def test_protected_features_returns_adaptation_options(self):
         AdaptationCostBenefit.objects.create(
@@ -556,13 +578,13 @@ class FeatureRouteTests(TestCase):
         DamagesExpected.objects.create(
             scenario=HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_1,
-            ead_mean=10.0,
+            **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 10.0),
         )
         DamagesRp.objects.create(
             scenario=HazardScenario.for_values("flood", "damages_rp", {"rcp": "8.5", "epoch": 2050}),
             feature=self.feature_1,
             rp=100,
-            damage_mean=2.5,
+            **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 2.5),
         )
 
         response = self.client.get(f"/map/features/{self.feature_1.id}")

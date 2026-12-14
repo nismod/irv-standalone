@@ -2,6 +2,7 @@ import { useAtomValue } from 'jotai';
 import { mapViewConfig } from '@nismod/irv-lib/state/map-view/map-view-config';
 import { Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material';
 import { getCurrencySymbol, numFormat, numRangeFormat, unique } from '@nismod/irv-lib/helpers';
+import { DamageQuantileValues } from './DamageQuantileValues';
 const padding = { px: 0.25, py: 0.25 };
 export const DamageTable = ({ damages }) => {
   const currency = useAtomValue(mapViewConfig).app.currency;
@@ -28,17 +29,9 @@ export const DamageTable = ({ damages }) => {
           </TableRow>
         </TableHead>
         <TableBody>
-          {damages.map(
-            ({
-              key,
-              parameters,
-              ead_mean,
-              ead_amin,
-              ead_amax,
-              eael_mean,
-              eael_amin,
-              eael_amax,
-            }) => (
+          {damages.map((damage) => {
+            const { key, parameters, eael_mean, eael_amin, eael_amax } = damage;
+            return (
               <TableRow key={key}>
                 {parameterNames.map((name) => (
                   <TableCell sx={padding} key={name}>
@@ -46,8 +39,7 @@ export const DamageTable = ({ damages }) => {
                   </TableCell>
                 ))}
                 <TableCell sx={padding} align="right">
-                  {numFormat(ead_mean)}
-                  <br />({numRangeFormat(ead_amin, ead_amax)})
+                  <DamageQuantileValues damage={damage} />
                 </TableCell>
                 <TableCell sx={{ pr: 0, pl: padding.px, py: padding.py }} align="right">
                   {eael_amax ? numFormat(eael_mean) : '-'}
@@ -55,8 +47,8 @@ export const DamageTable = ({ damages }) => {
                   {eael_amax ? `(${numRangeFormat(eael_amin, eael_amax)})` : null}
                 </TableCell>
               </TableRow>
-            ),
-          )}
+            );
+          })}
         </TableBody>
       </Table>
     </TableContainer>

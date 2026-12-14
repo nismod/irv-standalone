@@ -3,10 +3,9 @@ import { getAssetDataAccessor } from './data-access';
 
 describe('expected damage tile access', () => {
   it.each([
-    ['flood', { gwl: 2, slr: 0.5 }, 'ead_mean'],
-    ['all', { rcp: '4.5', epoch: 2050 }, 'ead_mean'],
-    ['cyclone', { rcp: '4.5', epoch: 2050 }, 'ead_mean'],
-    ['cyclone', { rcp: '4.5', epoch: 2050 }, 'ead_amax'],
+    ['flood', { gwl: 2, slr: 0.5 }, 'damage_q50'],
+    ['cyclone', { rcp: '4.5', epoch: 2050 }, 'damage_q50'],
+    ['cyclone', { rcp: '4.5', epoch: 2050 }, 'damage_q95'],
   ])('loads %s through the attributes API', async (hazard, parameters, field) => {
     const fieldSpec = {
       fieldGroup: 'damages_expected',

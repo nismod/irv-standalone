@@ -82,6 +82,8 @@ class ModelScenariosView(APIView):
             return Response({"field_group": ["Invalid field group."]}, status=400)
         model, index_fields = models[field_group]
         hazard = request.query_params.get("hazard")
+        if hazard == "all" or len(request.query_params.getlist("hazard")) > 1:
+            return Response({"hazard": ["Select a single hazard when filtering the catalogue."]}, status=400)
         restricted = inaccessible_hazard_ids(request.user)
         # Resolve the small scenario or parameter-set table first. A join against its
         # model_type statistics can make PostgreSQL severely underestimate the
@@ -89,9 +91,9 @@ class ModelScenariosView(APIView):
         damage_scenarios = {}
         if field_group == "damages_expected":
             scenarios = HazardScenario.objects.filter(parameter_set__model_type=field_group).exclude(
-                hazard_id__in=restricted,
+                hazard_id__in={*restricted, "all"},
             )
-            if hazard is not None and hazard != "all":
+            if hazard is not None:
                 scenarios = scenarios.filter(hazard_id=hazard)
             damage_scenarios = {
                 scenario_id: (hazard_code, parameter_set_id)
@@ -130,7 +132,7 @@ class ModelScenariosView(APIView):
         candidates = scenario_combinations(model, index_fields, scenario_ids)
         if field_group == "adaptation":
             candidates = [row for row in candidates if row["hazard"] not in restricted]
-            if hazard is not None and hazard != "all":
+            if hazard is not None:
                 candidates = [row for row in candidates if row["hazard"] == hazard]
         if layer_filters:
             features = Feature.objects.filter(layer_id=OuterRef("pk"))

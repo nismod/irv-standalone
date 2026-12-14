@@ -2,13 +2,15 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 
+from map.migration_test_utils import rewind_empty_damage_schema
+
 
 class LayerDatasetMigrationTests(TransactionTestCase):
     def test_moves_assignments_to_identities_and_restores_them_on_rollback(self):
         before = [('map', '0031_layeridentity'), ('raster', '0010_rastertilesource_path_template')]
         after = [('map', '0032_remove_featurelayer_dataset_and_more'), ('raster', '0010_rastertilesource_path_template')]
         executor = MigrationExecutor(connection)
-        executor.migrate(before)
+        rewind_empty_damage_schema(executor, before)
         apps = executor.loader.project_state(before).apps
         Dataset = apps.get_model('map', 'Dataset')
         Identity = apps.get_model('map', 'LayerIdentity')
@@ -52,7 +54,7 @@ class LayerDatasetMigrationTests(TransactionTestCase):
         before = [('map', '0031_layeridentity'), ('raster', '0010_rastertilesource_path_template')]
         try:
             with self.assertRaisesRegex(RuntimeError, 'orphan'):
-                MigrationExecutor(connection).migrate(before)
+                rewind_empty_damage_schema(MigrationExecutor(connection), before)
         finally:
             executor = MigrationExecutor(connection)
             apps = executor.loader.project_state([
@@ -71,7 +73,7 @@ class LayerDatasetMigrationTests(TransactionTestCase):
         before = [('map', '0031_layeridentity'), ('raster', '0010_rastertilesource_path_template')]
         try:
             with self.assertRaisesRegex(RuntimeError, 'raster layer.*rain.*no dataset'):
-                MigrationExecutor(connection).migrate(before)
+                rewind_empty_damage_schema(MigrationExecutor(connection), before)
             self.assertTrue(RasterLayer.objects.filter(pk='rain').exists())
             self.assertIsNone(LayerIdentity.objects.get(pk='rain').dataset_id)
         finally:

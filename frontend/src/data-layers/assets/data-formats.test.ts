@@ -2,22 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { getAssetDataFormats } from './data-formats';
 
 describe('damage labels', () => {
-  it('names the hazards contributing to a selected total', () => {
+  it('labels the selected direct-damage percentile and hazard', () => {
     const fieldSpec = {
       fieldGroup: 'damages_expected',
-      field: 'ead_mean',
-      fieldDimensions: {
-        parameters: { GWL: 2 },
-        hazard_parameters: { fluvial: { GWL: 2 }, pluvial: { GWL: 2 } },
-      },
+      field: 'damage_q95',
+      fieldDimensions: { hazard: 'fluvial', parameters: { GWL: 2 } },
     };
-    const formats = getAssetDataFormats(fieldSpec, {
-      coastal: { label: 'Coastal flooding' },
-      fluvial: { label: 'River flooding' },
-      pluvial: { label: 'Surface flooding' },
-    });
-    expect(formats.getDataLabel(fieldSpec)).toBe(
-      'Direct Damages (River flooding + Surface flooding)',
-    );
+    const formats = getAssetDataFormats(fieldSpec, { fluvial: { label: 'River flooding' } });
+    expect(formats.getDataLabel(fieldSpec)).toBe('Direct Damages (River flooding, P95)');
   });
 });

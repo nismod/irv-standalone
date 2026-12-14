@@ -6,6 +6,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
 from rest_framework.test import APIClient
 
+from map.migration_test_utils import rewind_empty_damage_schema
 from map.models import Dataset, FeatureLayer, LayerIdentity, RasterLayer
 from map.permissions import inaccessible_hazard_ids
 from raster.models import RasterTileSource
@@ -151,7 +152,7 @@ class RasterLayerMigrationTests(TransactionTestCase):
         after = [('map', '0030_remove_dataset_quantity_unit'),
                  ('raster', '0010_rastertilesource_path_template')]
         executor = MigrationExecutor(connection)
-        executor.migrate(before)
+        rewind_empty_damage_schema(executor, before)
         apps = executor.loader.project_state(before).apps
         Dataset = apps.get_model('map', 'Dataset')
         Layer = apps.get_model('map', 'RasterLayer')
@@ -179,7 +180,7 @@ class RasterLayerMigrationTests(TransactionTestCase):
                       ('raster', '0010_rastertilesource_path_template')]
         new_target = [('map', '0027_remove_dataset_tile_source_rasterlayer'),
                       ('raster', '0010_rastertilesource_path_template')]
-        executor.migrate(old_target)
+        rewind_empty_damage_schema(executor, old_target)
         old_apps = executor.loader.project_state(old_target).apps
         Source = old_apps.get_model('raster', 'RasterTileSource')
         Dataset = old_apps.get_model('map', 'Dataset')

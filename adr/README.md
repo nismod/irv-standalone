@@ -20,3 +20,5 @@ records.
 - [0006: Undefended expected damage](0006-undefended-expected-damage.md)
 - [0007: Protection standard as a model parameter](0007-protection-standard-model-parameter.md)
 - [0008: Model parameter sets as JSONB](0008-model-parameter-sets-as-jsonb.md)
+- [0009: Single-hazard damage scenarios](0009-single-hazard-damage-scenarios.md)
+- [0010: Damage quantiles](0010-damage-quantiles.md)

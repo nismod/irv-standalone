@@ -134,8 +134,8 @@ for raster access rules.
 Model scenarios are discovered from result rows via
 `GET /api/map/model-scenarios/{field_group}` (`damages_expected` or `adaptation`).
 It accepts layer and asset filters, an optional hazard, and for adaptation an
-optional `protector_id`. See [ADR 0003](adr/0003-model-scenario-selection.md)
-for scenario combination and multi-hazard request behavior.
+optional `protector_id`. See [ADR 0009](adr/0009-single-hazard-damage-scenarios.md)
+for damage scenario selection and hazard scoping.
 
 Migration `map.0037` backfills hazard scenarios for existing damage rows and
 builds their new keys. Pause app and ETL writers during the upgrade. For a
@@ -170,6 +170,38 @@ backend. See [ADR 0008](adr/0008-model-parameter-sets-as-jsonb.md) for the decis
 
 Migration `map.0040` applies the same key repair to databases that already
 ran the original JSONB migration.
+
+For an existing damage database awaiting the quantile backfill, rehearse
+migrations `map.0041` through `map.0043` on staging with the Parquet files
+described in the [ETL guide](etl/README.md#jamaica-database-import).
+Pause app and ETL writers and take a database backup before cutover. From
+`etl` with the ETL environment configured for the target database, run:
+
+```sh
+python ../irvapp/manage.py migrate map 0041
+python scripts/backfill_damage_quantiles.py --expected /path/to/expected.parquet --return-period /path/to/damages.parquet
+python ../irvapp/manage.py migrate
+```
+
+Repeat each argument for additional files. The backfill shows progress as it
+reads and matches results, reports unmatched input and uncovered results, and
+can be rerun. Migration `map.0042` requires complete coverage. Migration
+`map.0043` removes the expected-damage mean used for hazard totals. Databases
+that already applied `map.0042` can apply `map.0043` directly. Verify matched
+results on staging, then release the matching backend and frontend.
+
+Migrations `map.0042` and `map.0043` are irreversible. Rehearse rollback on
+staging by restoring the pre-cutover database backup and verifying damage
+results with the previous backend and frontend. For a production rollback,
+pause app and ETL writers, restore that backup, then restart the previous
+release. Reconcile any writes made after the backup before resuming traffic.
+
+Damage responses expose five `damage_q*` fields for direct damages. The
+attribute and ranking endpoints require the selected hazard code and its
+scenario parameters. Maps and rankings show one hazard at a time. See
+[ADR 0010](adr/0010-damage-quantiles.md) for the quantile data model.
+Deployments using a custom risk provider need to supply the same response and
+query contract for the shared frontend.
 
 The first time that you run the Django app, the backend database will be empty.
 The next step runs `pg_restore` to load data to the database from a backup.
@@ -275,9 +307,9 @@ docker compose -f docker-compose.dev.yml exec django python manage.py seed_synth
 ```
 
 Writes and cleanup require `DEBUG=True`; dry runs are read-only. The command
-does not change dataset permissions. Different raster schemas (for example,
-river GWL versus coastal SLR) can have no shared “All Hazards” scenario; select
-an individual hazard in that case. Legacy RCP/year map values embedded in vector
+does not change dataset permissions. Each selected hazard exposes its own
+parameters, such as GWL for river flooding or SLR for coastal flooding.
+Legacy RCP/year map values embedded in vector
 tiles are not replaced by this command, whereas bulk-API GWL/SLR values use the
 generated rows. Feature geometry, tile feature IDs, and the selected country
 must already agree for map values and asset-list locations to agree.

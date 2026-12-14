@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ExpectedDamageChart } from './ExpectedDamageChart';
 import { expectedDamageDimensions, parameterField, parameterNames } from './chart-parameters';
 import { parameterLabel } from './parameter-labels';
+import { damageQuantileFields } from 'data-layers/assets/damage-quantiles';
 import {
   expectedDamageRows,
   gwlSlrParameters,
@@ -14,9 +15,8 @@ function chartArgs(scenarios: Record<string, unknown>[]) {
   const { x, series } = expectedDamageDimensions(table);
   return {
     data: { table },
-    field: 'ead_mean',
-    field_min: 'ead_amin',
-    field_max: 'ead_amax',
+    field: 'damage_q50',
+    quantiles: true,
     field_title: 'EAD (J$)',
     xField: x ? parameterField(x) : 'hazard',
     xTitle: x ? parameterLabel(x) : null,
@@ -45,23 +45,20 @@ export const EconomicLosses: Story = {
   args: {
     ...chartArgs(rcpYearParameters),
     field: 'eael_mean',
+    quantiles: false,
     field_min: 'eael_amin',
     field_max: 'eael_amax',
     field_title: 'EAEL (J$/day)',
   },
 };
-export const MissingBounds: Story = {
+export const Unestimated: Story = {
   args: {
     ...chartArgs(singleParameters),
     data: {
       table: expectedDamageRows(singleParameters).map((row, index) => ({
         ...row,
-        ead_amin: index === 1 ? null : row.ead_amin,
-        ead_amax: index === 2 ? null : row.ead_amax,
+        ...(index === 1 && Object.fromEntries(damageQuantileFields.map((field) => [field, null]))),
       })),
     },
   },
-};
-export const MeansOnly: Story = {
-  args: { field_min: undefined, field_max: undefined },
 };

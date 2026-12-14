@@ -5,6 +5,7 @@ import { Box } from '@mui/material';
 
 import { parameterLabel } from './parameter-labels';
 import { seriesEncoding } from './chartStyles';
+import { damageQuantileRanges, damageQuantileTooltips } from './damage-quantile-chart';
 
 export const makeExpectedDamageSpec = (
   field: string,
@@ -18,6 +19,7 @@ export const makeExpectedDamageSpec = (
   seriesTitle = seriesField ? parameterLabel(seriesField) : null,
   field_min?: string,
   field_max?: string,
+  quantiles = false,
 ) => ({
   $schema: 'https://vega.github.io/schema/vega-lite/v6.json',
   width,
@@ -26,6 +28,7 @@ export const makeExpectedDamageSpec = (
     name: 'table',
   },
   layer: [
+    ...(quantiles ? damageQuantileRanges(field_title) : []),
     ...(field_min && field_max
       ? [
           {
@@ -77,7 +80,9 @@ export const makeExpectedDamageSpec = (
     },
     // the tooltip encoding needs to replicate the field definitions in order to customise their ordering
     tooltip: [
-      { field: field, type: 'quantitative', format: ',.3r', title: field_title },
+      ...(quantiles
+        ? damageQuantileTooltips(field_title)
+        : [{ field, type: 'quantitative', format: ',.3r', title: field_title }]),
       ...(field_min
         ? [
             {
@@ -113,6 +118,7 @@ export const ExpectedDamageChart = ({
   field_min = undefined,
   field_max = undefined,
   field_title,
+  quantiles = false,
   width,
   height,
   xField,
@@ -137,12 +143,14 @@ export const ExpectedDamageChart = ({
         seriesTitle,
         field_min,
         field_max,
+        quantiles,
       ),
     [
       field,
       field_min,
       field_max,
       field_title,
+      quantiles,
       width,
       height,
       xField,

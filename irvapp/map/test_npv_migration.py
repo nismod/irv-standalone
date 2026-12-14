@@ -6,6 +6,8 @@ from django.db import connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 
+from map.migration_test_utils import rewind_empty_damage_schema
+
 
 class NpvRemovalMigrationTests(TransactionTestCase):
     def test_reverse_recreates_sequence_and_forward_removes_it(self):
@@ -17,7 +19,7 @@ class NpvRemovalMigrationTests(TransactionTestCase):
             )
         )
         executor = MigrationExecutor(connection)
-        executor.migrate(before)
+        rewind_empty_damage_schema(executor, before)
         apps = executor.loader.project_state(before).apps
         identity = apps.get_model("map", "LayerIdentity").objects.create(
             id="npv-migration-test", kind="feature"
@@ -54,9 +56,10 @@ class ParameterKeyMigrationTests(TransactionTestCase):
         )
         executor = MigrationExecutor(connection)
         target = [("map", "0034_feature_layer_style_permissions")]
-        executor.migrate(target)
+        rewind_empty_damage_schema(executor, target)
         self.migration_apps = executor.loader.project_state(target).apps
         self.damages_expected = self.migration_apps.get_model("map", "DamagesExpected")
+        self.addCleanup(self.damages_expected.objects.all().delete)
         self.parameter_sets = self.migration_apps.get_model("map", "ModelParameterSet").objects
         layer = FeatureLayer.objects.create(
             layer_name="roads", sector="transport", subsector="road", asset_type="edge"

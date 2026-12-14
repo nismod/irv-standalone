@@ -7,6 +7,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.db.models import JSONField, Value
 from django.test import TransactionTestCase
 
+from map.migration_test_utils import rewind_empty_damage_schema
 from map.model_parameters import canonical_parameter_key
 from map.models import ModelParameterSet
 
@@ -23,7 +24,8 @@ class ParameterStorageMigrationTests(TransactionTestCase):
     def setUp(self):
         executor = MigrationExecutor(connection)
         self.addCleanup(self.migrate, executor.loader.graph.leaf_nodes())
-        self.legacy = self.migrate(self.before)
+        rewind_empty_damage_schema(executor, self.before)
+        self.legacy = executor.loader.project_state(self.before).apps
 
     def test_round_trip_preserves_parameters_and_result_references(self):
         parameters = {"gwl": 2.0, "epoch": None, "config": {"members": ["2", 2, True]}}
@@ -52,6 +54,7 @@ class ParameterStorageMigrationTests(TransactionTestCase):
         damages = self.legacy.get_model("map", "DamagesExpected").objects.create(
             scenario=scenario, feature=feature, ead_mean=42,
         )
+        self.addCleanup(self.legacy.get_model("map", "DamagesExpected").objects.filter(id=damages.id).delete)
         adaptation = self.legacy.get_model("map", "AdaptationCostBenefit").objects.create(
             parameter_set=empty, feature=feature, hazard="flood", adaptation_name="wall",
             adaptation_protection_level=50,

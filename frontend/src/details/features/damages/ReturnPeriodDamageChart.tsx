@@ -5,6 +5,7 @@ import { Box } from '@mui/material';
 
 import { parameterLabel } from './parameter-labels';
 import { seriesEncoding } from './chartStyles';
+import { damageQuantileRanges, damageQuantileTooltips } from './damage-quantile-chart';
 
 export const makeReturnPeriodDamageSpec = (
   field_key: string,
@@ -14,6 +15,7 @@ export const makeReturnPeriodDamageSpec = (
   tooltipFields: string[],
   seriesField?: string,
   seriesTitle = seriesField ? parameterLabel(seriesField) : null,
+  quantiles = false,
 ) => ({
   $schema: 'https://vega.github.io/schema/vega-lite/v6.json',
   width,
@@ -21,13 +23,14 @@ export const makeReturnPeriodDamageSpec = (
   data: {
     name: 'table',
   },
-  mark: {
-    type: 'line',
-    point: {
-      filled: true,
-    },
-    tooltip: true,
-  },
+  ...(quantiles
+    ? {
+        layer: [
+          ...damageQuantileRanges(field_title),
+          { mark: { type: 'line', point: { filled: true }, tooltip: true } },
+        ],
+      }
+    : { mark: { type: 'line', point: { filled: true }, tooltip: true } }),
   encoding: {
     ...seriesEncoding(seriesField, seriesTitle),
     x: {
@@ -53,7 +56,9 @@ export const makeReturnPeriodDamageSpec = (
 
     // the tooltip encoding needs to replicate the field definitions in order to customise their ordering
     tooltip: [
-      { field: field_key, type: 'quantitative', format: ',.3r', title: field_title },
+      ...(quantiles
+        ? damageQuantileTooltips(field_title)
+        : [{ field: field_key, type: 'quantitative', format: ',.3r', title: field_title }]),
       ...tooltipFields.map((field) => ({
         field,
         title: field === seriesField ? seriesTitle : parameterLabel(field),
@@ -66,6 +71,7 @@ export const ReturnPeriodDamageChart = ({
   data,
   field_key,
   field_title,
+  quantiles = false,
   width,
   height,
   seriesField = undefined,
@@ -84,8 +90,9 @@ export const ReturnPeriodDamageChart = ({
         tooltipFields,
         seriesField,
         seriesTitle,
+        quantiles,
       ),
-    [field_key, field_title, width, height, seriesField, seriesTitle, tooltipFields],
+    [field_key, field_title, width, height, seriesField, seriesTitle, tooltipFields, quantiles],
   ) as VisualizationSpec;
   const embed = useVegaEmbed({
     ref,

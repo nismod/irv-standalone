@@ -2,6 +2,7 @@ import { useAtomValue } from 'jotai';
 import { mapViewConfig } from '@nismod/irv-lib/state/map-view/map-view-config';
 import { Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material';
 import { getCurrencySymbol, numFormat, numRangeFormat, unique } from '@nismod/irv-lib/helpers';
+import { DamageQuantileValues } from './DamageQuantileValues';
 const padding = { px: 0.25, py: 0.25 };
 export const RPDamageTable = ({ damages }) => {
   const currency = useAtomValue(mapViewConfig).app.currency;
@@ -40,8 +41,7 @@ export const RPDamageTable = ({ damages }) => {
                 </TableCell>
               ))}
               <TableCell sx={padding} align="right">
-                {numFormat(d.damage_mean)}
-                <br />({numRangeFormat(d.damage_amin, d.damage_amax)})
+                <DamageQuantileValues damage={d} />
               </TableCell>
               <TableCell sx={{ pr: 0, pl: padding.px, py: padding.py }} align="right">
                 {d.loss_amax ? numFormat(d.loss_mean) : '-'}

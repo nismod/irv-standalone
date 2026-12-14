@@ -25,7 +25,7 @@ export function FieldSpecControl({
   model: ModelType;
   onModelChange: (model: ModelType) => void;
   hazards: string[];
-  hazard: string;
+  hazard: string | null;
   onHazardChange: (hazard: string) => void;
   rows?: ModelScenario[];
   result: ModelScenario | null;
@@ -53,10 +53,7 @@ export function FieldSpecControl({
         title="Hazard"
         value={hazard ?? ''}
         onChange={onHazardChange}
-        options={hazards.map((value) => ({
-          value,
-          label: value === 'all' ? 'All Hazards' : value,
-        }))}
+        options={hazards}
       />
       <ModelParameterControls
         rows={rows}
@@ -64,11 +61,6 @@ export function FieldSpecControl({
         onChange={onParametersChange}
         numericControl={numericControl}
         error={error}
-        emptyMessage={
-          hazard === 'all' && rows?.length === 0
-            ? 'No compatible combination is available across all hazards. Choose a hazard.'
-            : undefined
-        }
       />
       {result && model === 'adaptation' && (
         <>

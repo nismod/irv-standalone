@@ -70,9 +70,11 @@ export type DamagesExpected = {
     readonly parameters: {
         [key: string]: unknown;
     };
-    ead_amin?: number | null;
-    ead_mean?: number | null;
-    ead_amax?: number | null;
+    damage_q05?: number | null;
+    damage_q25?: number | null;
+    damage_q50?: number | null;
+    damage_q75?: number | null;
+    damage_q95?: number | null;
     eael_amin?: number | null;
     eael_mean?: number | null;
     eael_amax?: number | null;
@@ -87,9 +89,11 @@ export type DamagesRp = {
     };
     rp: number;
     exposure?: number | null;
-    damage_amin?: number | null;
-    damage_mean?: number | null;
-    damage_amax?: number | null;
+    damage_q05?: number | null;
+    damage_q25?: number | null;
+    damage_q50?: number | null;
+    damage_q75?: number | null;
+    damage_q95?: number | null;
     loss_amin?: number | null;
     loss_mean?: number | null;
     loss_amax?: number | null;
@@ -407,9 +411,11 @@ export type CurrentUserWritable = {
 };
 
 export type DamagesExpectedWritable = {
-    ead_amin?: number | null;
-    ead_mean?: number | null;
-    ead_amax?: number | null;
+    damage_q05?: number | null;
+    damage_q25?: number | null;
+    damage_q50?: number | null;
+    damage_q75?: number | null;
+    damage_q95?: number | null;
     eael_amin?: number | null;
     eael_mean?: number | null;
     eael_amax?: number | null;
@@ -419,9 +425,11 @@ export type DamagesExpectedWritable = {
 export type DamagesRpWritable = {
     rp: number;
     exposure?: number | null;
-    damage_amin?: number | null;
-    damage_mean?: number | null;
-    damage_amax?: number | null;
+    damage_q05?: number | null;
+    damage_q25?: number | null;
+    damage_q50?: number | null;
+    damage_q75?: number | null;
+    damage_q95?: number | null;
     loss_amin?: number | null;
     loss_mean?: number | null;
     loss_amax?: number | null;

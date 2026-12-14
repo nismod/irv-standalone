@@ -7,7 +7,6 @@ import {
   parameterOptions,
   scenarioDimensions,
   scenariosForHazard,
-  scenariosForHazards,
   selectParameters,
   selectResult,
   valueKey,
@@ -24,7 +23,7 @@ describe('model scenarios', () => {
     const parameters = { enabled: true, members: [1, '1', false], settings: { optional: null } };
     const fieldSpec: FieldSpec = {
       fieldGroup: 'damages_expected',
-      field: 'ead_mean',
+      field: 'damage_q50',
       fieldDimensions: scenarioDimensions({ hazard: 'flood', parameters }),
     };
     expect(fieldSpec.fieldDimensions.parameters).toEqual(parameters);
@@ -47,15 +46,12 @@ describe('model scenarios', () => {
     expect(selectParameters(rows, { gwl: 2, slr: 999 })).toEqual(rows[1].parameters);
   });
 
-  it('offers all-hazard scenarios only at compatible parameter values', () => {
-    const combined = [
-      ...rows,
-      { ...rows[1], hazard: 'heat' },
-      { hazard: 'heat', parameters: { gwl: 1.5, slr: 0, member: 'c' } },
-      { ...rows[2], parameters: { gwl: 4 }, hazard: 'heat' },
-    ];
-    expect(scenariosForHazard(combined, 'all')).toEqual([{ ...rows[1], hazard: 'all' }]);
-    expect(scenariosForHazard(combined, 'heat')).toHaveLength(3);
+  it('keeps scenarios scoped to the selected hazard even when parameters match', () => {
+    const catalogue = [...rows, { ...rows[1], hazard: 'heat' }];
+    expect(scenariosForHazard(catalogue, 'flood')).toEqual(rows);
+    expect(scenariosForHazard(catalogue, 'heat')).toEqual([catalogue[3]]);
+    expect(scenariosForHazard(catalogue, 'missing')).toEqual([]);
+    expect(scenariosForHazard(catalogue, null)).toEqual([]);
   });
 
   it('distinguishes JSON values, object key order, and missing values', () => {
@@ -64,41 +60,6 @@ describe('model scenarios', () => {
     expect(valueKey(undefined)).not.toBe(valueKey(null));
     const nested = [{ hazard: 'flood', parameters: { config: { a: [1, '1'] } } }];
     expect(selectParameters(nested, { config: { a: [1, '1'] } })).toEqual(nested[0].parameters);
-  });
-
-  it('combines independent hazard parameters and keeps shared dimensions compatible', () => {
-    const catalogue: ModelScenario[] = [
-      ...[0, 20].map((SLR) => ({ hazard: 'coastal', parameters: { SLR } })),
-      ...[2, 3].map((GWL) => ({ hazard: 'fluvial', parameters: { GWL } })),
-      { hazard: 'pluvial', parameters: { GWL: 2 } },
-    ];
-    const all = scenariosForHazard(catalogue, 'all');
-    expect(all.map((row) => row.parameters)).toEqual([
-      { SLR: 0, GWL: 2 },
-      { SLR: 20, GWL: 2 },
-    ]);
-    const selected = selectResult(all, { SLR: 20, GWL: 2 });
-    expect(scenarioDimensions(selected)).toEqual({
-      hazard: 'all',
-      parameters: { SLR: 20, GWL: 2 },
-      hazard_parameters: { coastal: { SLR: 20 }, fluvial: { GWL: 2 }, pluvial: { GWL: 2 } },
-    });
-    expect(parameterOptions(all, all[0].parameters, 'SLR').map((option) => option.value)).toEqual([
-      0, 20,
-    ]);
-    expect(
-      scenariosForHazard(
-        [
-          ...catalogue,
-          {
-            hazard: 'wind',
-            parameters: { GWL: '2' },
-          },
-        ],
-        'all',
-      ),
-    ).toEqual([]);
-    expect(scenariosForHazard([], 'all')).toEqual([]);
   });
 
   it('keeps fixed result dimensions outside the parameter set', () => {
@@ -131,25 +92,5 @@ describe('model scenarios', () => {
         },
       ),
     ).toEqual(otherOption);
-  });
-
-  it('scopes a shared-parameter total to the checked hazards only', () => {
-    const catalogue: ModelScenario[] = ['coastal', 'fluvial', 'pluvial'].map((hazard) => ({
-      hazard,
-      parameters: { GWL: 2 },
-    }));
-    expect(scenariosForHazards(catalogue, ['fluvial', 'pluvial'])).toEqual([
-      {
-        parameters: { GWL: 2 },
-        hazard_parameters: { fluvial: { GWL: 2 }, pluvial: { GWL: 2 } },
-      },
-    ]);
-    expect(scenariosForHazards(catalogue, ['fluvial'])).toEqual([catalogue[1]]);
-    expect(scenariosForHazards(catalogue, [])).toEqual([]);
-    expect(scenariosForHazards(catalogue, ['fluvial', 'missing'])).toEqual([]);
-    expect(scenariosForHazards(catalogue, 'all')).toEqual(scenariosForHazard(catalogue, 'all'));
-    expect(scenariosForHazards(catalogue, ['pluvial', 'coastal', 'fluvial'])).toEqual(
-      scenariosForHazard(catalogue, 'all'),
-    );
   });
 });

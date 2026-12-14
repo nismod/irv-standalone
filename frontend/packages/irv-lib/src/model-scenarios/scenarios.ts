@@ -4,12 +4,10 @@ export type ModelParameters = Record<string, unknown>;
 export type ModelType = 'damages_expected' | 'adaptation';
 
 export interface ModelScenario {
-  // Partial totals are scoped solely by hazard_parameters; "all" means every hazard.
-  hazard?: string;
+  hazard: string;
   parameters: ModelParameters;
   adaptation_name?: string;
   adaptation_protection_level?: number;
-  hazard_parameters?: Record<string, ModelParameters>;
 }
 
 export const parameterKey = (parameters: ModelParameters) => stringify(parameters);
@@ -27,83 +25,8 @@ export function valueLabel(value: unknown) {
   return typeof value === 'string' ? value : (JSON.stringify(value) ?? 'Not specified');
 }
 
-export function scenariosForHazard(rows: ModelScenario[], hazard: string): ModelScenario[] {
-  if (hazard !== 'all') return rows.filter((row) => row.hazard === hazard);
-  const hazards = new Map<string, ModelScenario[]>();
-  for (const row of rows) {
-    hazards.set(row.hazard, [...(hazards.get(row.hazard) ?? []), row]);
-  }
-  let combinations: ModelScenario[] | null = null;
-  for (const [name, candidates] of hazards) {
-    if (combinations === null) {
-      combinations = candidates.map((row) => ({
-        ...row,
-        hazard: 'all',
-        hazard_parameters: { [name]: row.parameters },
-      }));
-      continue;
-    }
-    const joined = new Map<string, ModelScenario>();
-    for (const combination of combinations) {
-      for (const row of candidates) {
-        if (
-          Object.entries(row.parameters).some(
-            ([key, value]) =>
-              Object.hasOwn(combination.parameters, key) &&
-              valueKey(combination.parameters[key]) !== valueKey(value),
-          )
-        )
-          continue;
-        const next = {
-          ...combination,
-          parameters: { ...combination.parameters, ...row.parameters },
-          hazard_parameters: { ...combination.hazard_parameters, [name]: row.parameters },
-        };
-        joined.set(stringify([next.parameters, next.hazard_parameters]), next);
-      }
-    }
-    combinations = [...joined.values()];
-  }
-  return (combinations ?? []).map((row) => {
-    // Identical schemas retain the existing all-hazard API request format.
-    if (
-      Object.values(row.hazard_parameters).every(
-        (parameters) => parameterKey(parameters) === parameterKey(row.parameters),
-      )
-    ) {
-      const shared = { ...row };
-      delete shared.hazard_parameters;
-      return shared;
-    }
-    return row;
-  });
-}
-
-export function scenariosForHazards(
-  rows: ModelScenario[],
-  selection: 'all' | string[],
-): ModelScenario[] {
-  if (selection === 'all') return scenariosForHazard(rows, 'all');
-  const hazards = [...new Set(selection)];
-  if (!hazards.length || hazards.some((hazard) => !rows.some((row) => row.hazard === hazard)))
-    return [];
-  if (hazards.length === 1) return scenariosForHazard(rows, hazards[0]);
-  if (hazards.length === new Set(rows.map((row) => row.hazard)).size)
-    return scenariosForHazard(rows, 'all');
-  return scenariosForHazard(
-    rows.filter((row) => hazards.includes(row.hazard)),
-    'all',
-  ).map((row) => {
-    const selected = {
-      ...row,
-      // Explicitly scope totals even when the selected hazards share a schema.
-      hazard_parameters:
-        row.hazard_parameters ??
-        Object.fromEntries(hazards.map((hazard) => [hazard, row.parameters])),
-    };
-    delete selected.hazard;
-    return selected;
-  });
+export function scenariosForHazard(rows: ModelScenario[], hazard: string | null) {
+  return rows.filter((row) => row.hazard === hazard);
 }
 
 // Preserve as much of the selection as possible when the scope changes, while

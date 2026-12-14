@@ -1,4 +1,4 @@
 import { atom } from 'jotai';
 
-export const damageSourceState = atom<'all' | string[]>('all');
+export const damageSourceState = atom('');
 export const damageTypeState = atom('direct');

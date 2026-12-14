@@ -3,6 +3,8 @@ import { compile, TopLevelSpec } from 'vega-lite';
 import { parse, View } from 'vega';
 import { makeExpectedDamageSpec } from './ExpectedDamageChart';
 import { makeReturnPeriodDamageSpec } from './ReturnPeriodDamageChart';
+import { makeDamagesCsv, makeRPDamagesCsv } from './DamagesSection';
+import { damageQuantileFields } from 'data-layers/assets/damage-quantiles';
 import {
   expectedDamageDimensions,
   parameterField,
@@ -15,6 +17,7 @@ import {
   extraParameters,
   gwlSlrParameters,
   rcpYearParameters,
+  returnPeriodDamageRows,
 } from './damage-story-fixtures';
 
 async function render(spec: object, values: object[], inspect?: (view: View) => void) {
@@ -31,10 +34,7 @@ async function render(spec: object, values: object[], inspect?: (view: View) => 
 }
 
 describe('parameter chart labels', () => {
-  it.each([
-    ['ead_mean', 'ead_amin', 'ead_amax', 'EAD (J$)'],
-    ['eael_mean', 'eael_amin', 'eael_amax', 'EAEL (J$/day)'],
-  ])(
+  it.each([['eael_mean', 'eael_amin', 'eael_amax', 'EAEL (J$/day)']])(
     'renders %s bounds without dropping means when a bound is missing',
     async (mean, min, max, title) => {
       const rows = [
@@ -72,7 +72,7 @@ describe('parameter chart labels', () => {
     const { x, series, selectors } = expectedDamageDimensions(rows);
     expect({ x, series, selectors }).toEqual({ x: 'epoch', series: 'rcp', selectors: [] });
     const spec = makeExpectedDamageSpec(
-      'ead_mean',
+      'damage_q50',
       'EAD (J$)',
       280,
       170,
@@ -81,6 +81,9 @@ describe('parameter chart labels', () => {
       [parameterField(x), parameterField(series)],
       parameterField(series),
       'RCP',
+      undefined,
+      undefined,
+      true,
     );
     const svg = await render(spec, rows);
     expect(svg).toContain('>Year</text>');
@@ -182,5 +185,76 @@ describe('parameter chart labels', () => {
     expect(
       makeReturnPeriodDamageSpec('depth', 'Depth', 280, 170, ['rp']).encoding,
     ).not.toHaveProperty('color');
+  });
+});
+
+describe('damage percentiles', () => {
+  it('renders both ranges and all five tooltip values for expected and return-period damage', async () => {
+    const rows = [
+      {
+        rp: 5,
+        probability: 0.2,
+        damage_q05: 0,
+        damage_q25: 1,
+        damage_q50: 2,
+        damage_q75: 3,
+        damage_q95: 40,
+      },
+      {
+        rp: 20,
+        probability: 0.05,
+        ...Object.fromEntries(damageQuantileFields.map((field) => [field, null])),
+      },
+    ];
+    const title = 'Damage (J$)';
+    for (const spec of [
+      makeExpectedDamageSpec(
+        'damage_q50',
+        title,
+        280,
+        170,
+        'rp',
+        'RP',
+        ['rp'],
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        true,
+      ),
+      makeReturnPeriodDamageSpec('damage_q50', title, 280, 170, ['rp'], undefined, undefined, true),
+    ]) {
+      const svg = await render(spec, rows, (view) => {
+        const domain = view.scale('y').domain();
+        expect(domain[0]).toBeLessThanOrEqual(0);
+        expect(domain[domain.length - 1]).toBeGreaterThanOrEqual(40);
+      });
+      expect(svg.match(/aria-roledescription="errorbar"/g)).toHaveLength(2);
+      for (const label of ['P05', 'P25', 'P50', 'P75', 'P95']) {
+        expect(svg).toContain(`${title} (${label})`);
+      }
+    }
+  });
+
+  it('exports all five fields, preserving zero and leaving unestimated cells blank', () => {
+    const empty = Object.fromEntries(damageQuantileFields.map((field) => [field, null]));
+    const zero = Object.fromEntries(damageQuantileFields.map((field) => [field, 0]));
+    const [expected] = expectedDamageRows([{ GWL: 2 }]);
+    const [period] = returnPeriodDamageRows([{ GWL: 2 }]);
+    for (const output of [
+      makeDamagesCsv([
+        { ...expected, ...zero },
+        { ...expected, ...empty },
+      ]),
+      makeRPDamagesCsv([
+        { ...period, ...zero },
+        { ...period, ...empty },
+      ]),
+    ]) {
+      const [header, estimated, unestimated] = output.split('\n');
+      expect(header).toContain(damageQuantileFields.map((field) => `"${field}"`).join(','));
+      expect(estimated).toContain('"0","0","0","0","0"');
+      expect(unestimated).toContain('"","","","",""');
+    }
   });
 });
