@@ -1,5 +1,4 @@
 from drf_spectacular.utils import extend_schema_field
-from django.db.models import Prefetch
 from rest_framework import serializers
 
 from .permissions import inaccessible_raster_databases, raster_source_accessible, user_has_dataset_access
@@ -11,29 +10,22 @@ from .models import (
     Dataset,
     Feature,
     FeatureLayerStyle,
-    ModelParameter,
     RasterLayer,
     FeatureLayer,
 )
 
 
-def with_model_parameters(queryset, relation="parameter_set"):
-    return queryset.select_related(relation).prefetch_related(
-        Prefetch(
-            f"{relation}__parameters",
-            queryset=ModelParameter.objects.order_by("name"),
-            to_attr="prefetched_parameters",
-        )
-    )
+class ModelParametersField(serializers.DictField):
+    child = serializers.JSONField(allow_null=True)
 
 
 class AdaptationCostBenefitSerializer(serializers.ModelSerializer):
     id = serializers.IntegerField(read_only=True)
     parameters = serializers.SerializerMethodField()
 
-    @extend_schema_field(serializers.DictField(child=serializers.JSONField()))
+    @extend_schema_field(ModelParametersField())
     def get_parameters(self, instance):
-        return instance.parameter_set.values
+        return instance.parameter_set.parameters
 
     class Meta:
         model = AdaptationCostBenefit
@@ -45,9 +37,9 @@ class DamageResultSerializer(serializers.ModelSerializer):
     hazard = serializers.CharField(source="scenario.hazard_id", read_only=True)
     parameters = serializers.SerializerMethodField()
 
-    @extend_schema_field(serializers.DictField(child=serializers.JSONField()))
+    @extend_schema_field(ModelParametersField())
     def get_parameters(self, instance):
-        return instance.scenario.parameter_set.values
+        return instance.scenario.parameter_set.parameters
 
 
 class DamagesExpectedSerializer(DamageResultSerializer):
@@ -184,9 +176,9 @@ class AttributeLookupRequestSerializer(serializers.Serializer):
 
 class ExpectedDamagesDimensionsSerializer(serializers.Serializer):
     hazard = serializers.CharField(required=False)
-    parameters = serializers.DictField(child=serializers.JSONField())
+    parameters = ModelParametersField()
     hazard_parameters = serializers.DictField(
-        child=serializers.DictField(child=serializers.JSONField()),
+        child=ModelParametersField(),
         required=False,
         allow_empty=False,
     )
@@ -217,7 +209,7 @@ class ExpectedDamagesDimensionsSerializer(serializers.Serializer):
 
 class AdaptationDimensionsSerializer(serializers.Serializer):
     hazard = serializers.CharField()
-    parameters = serializers.DictField(child=serializers.JSONField())
+    parameters = ModelParametersField()
     adaptation_name = serializers.CharField()
     adaptation_protection_level = serializers.FloatField()
 
@@ -240,7 +232,7 @@ class ProtectedFeatureSerializer(serializers.Serializer):
     avoided_ead_mean = serializers.FloatField(allow_null=True)
     avoided_eael_mean = serializers.FloatField(allow_null=True)
     hazard = serializers.CharField()
-    parameters = serializers.DictField(child=serializers.JSONField())
+    parameters = ModelParametersField()
 
 
 class SortedFeatureSerializer(serializers.Serializer):

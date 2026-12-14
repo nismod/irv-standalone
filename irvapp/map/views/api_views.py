@@ -23,6 +23,7 @@ from map.serializers import (
     ProtectedFeatureSerializer,
     AttributeLookupRequestSerializer,
     AttributeLookupResponseSerializer,
+    ModelParametersField,
 )
 from map.models import (
     Feature,
@@ -339,7 +340,7 @@ class ProtectedFeaturesView(APIView):
                 {"parameters": ["Must be valid JSON."]},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        serializer = serializers.DictField(child=serializers.JSONField())
+        serializer = ModelParametersField()
         try:
             parameter_validation = serializer.run_validation(parameters)
         except serializers.ValidationError as exc:
@@ -353,8 +354,10 @@ class ProtectedFeaturesView(APIView):
             feature__layer__in=accessible_feature_layers(request.user),
             hazard__isnull=False,
             **parameter_filter("adaptation", parameter_validation),
-        ).exclude(hazard__in=inaccessible_hazard_ids(request.user)).select_related("feature", "feature__layer", "parameter_set").prefetch_related(
-            "parameter_set__parameters"
+        ).exclude(hazard__in=inaccessible_hazard_ids(request.user)).select_related(
+            "feature__layer"
+        ).prefetch_related(
+            "parameter_set"
         ).order_by("feature_id", "adaptation_name", "hazard")
 
         rows = [
@@ -368,7 +371,7 @@ class ProtectedFeaturesView(APIView):
                 "avoided_ead_mean": row.avoided_ead_mean,
                 "avoided_eael_mean": row.avoided_eael_mean,
                 "hazard": row.hazard,
-                "parameters": row.parameter_set.values,
+                "parameters": row.parameter_set.parameters,
             }
             for row in query
         ]

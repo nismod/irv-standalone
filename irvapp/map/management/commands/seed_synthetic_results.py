@@ -20,7 +20,6 @@ from map.models import (
     RasterLayer,
     Feature,
     FeatureLayer,
-    ModelParameter,
     ModelParameterSet,
     SyntheticDataRun,
 )
@@ -375,28 +374,14 @@ class Command(BaseCommand):
                         key = (model_type, canonical_parameter_key(parameters))
                         if key in parameter_sets:
                             continue
-                        (
-                            parameter_set,
-                            created,
-                        ) = ModelParameterSet.objects.get_or_create(
-                            model_type=model_type, canonical_key=key[1]
-                        )
+                        try:
+                            parameter_set, created = ModelParameterSet.get_or_create_for_values(
+                                model_type, parameters,
+                            )
+                        except ValueError as exc:
+                            raise CommandError(str(exc)) from exc
                         if created:
-                            ModelParameter.objects.bulk_create(
-                                [
-                                    ModelParameter(
-                                        parameter_set=parameter_set,
-                                        name=name,
-                                        value=value,
-                                    )
-                                    for name, value in parameters.items()
-                                ]
-                            )
                             owned_parameters.append(parameter_set.pk)
-                        elif canonical_parameter_key(parameter_set.values) != key[1]:
-                            raise CommandError(
-                                f"Inconsistent existing parameter set {parameter_set.pk}; no synthetic data was saved."
-                            )
                         parameter_sets[key] = parameter_set.pk
             result_scopes = {}
             for hazard_code, combinations in scenarios.items():

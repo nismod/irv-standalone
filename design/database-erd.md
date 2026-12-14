@@ -16,7 +16,6 @@ erDiagram
     INFRASTRUCTURE_TREE o|--o{ INFRASTRUCTURE_TREE : parent
     DATASET }o--o{ AUTH_GROUP : access_groups
 
-    MODEL_PARAMETER_SET ||--o{ MODEL_PARAMETER : parameters
     HAZARD ||--o{ HAZARD_SCENARIO : hazard
     MODEL_PARAMETER_SET ||--o{ HAZARD_SCENARIO : parameter_set
     FEATURE ||--o{ ADAPTATION_COST_BENEFIT : feature
@@ -95,16 +94,11 @@ erDiagram
         string parent_id
         string feature_layer_id
     }
-    MODEL_PARAMETER {
-        bigint id PK
-        bigint parameter_set_id
-        string name
-        json value
-    }
     MODEL_PARAMETER_SET {
         bigint id PK
         string model_type
         text canonical_key
+        jsonb parameters
     }
     HAZARD_SCENARIO {
         bigint id PK
@@ -180,4 +174,4 @@ erDiagram
 
 Layer identities are shared IDs with one-to-one subtype rows. The database constrains `identity_kind` to the corresponding subtype. A hazard or exposure can link to either subtype. Feature layer styles retain their original ID until a matching feature layer is available, and linked IDs must match.
 
-Result tables use composite primary keys and have unique sequence-backed `id` values. `HazardScenario` is unique by `(hazard_id, parameter_set_id)`. `ModelParameterSet` is unique by `(model_type, canonical_key)`, `ModelParameter` by `(parameter_set_id, name)`, and `MarkdownBlock` by `(page_id, slot)`. `SyntheticDataRun` stores result and parameter-set IDs in JSON.
+Result tables use composite primary keys and have unique sequence-backed `id` values. `HazardScenario` is unique by `(hazard_id, parameter_set_id)`. `ModelParameterSet` stores parameters as a JSONB object and is unique by `(model_type, canonical_key)`. `MarkdownBlock` is unique by `(page_id, slot)`. `SyntheticDataRun` stores result and parameter-set IDs in JSON.

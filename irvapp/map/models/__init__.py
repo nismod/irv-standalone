@@ -15,7 +15,6 @@ from .risk import (
     DamagesExpected,
     DamagesRp,
     HazardScenario,
-    ModelParameter,
     ModelParameterSet,
 )
 from .synthetic import SyntheticDataRun
@@ -26,7 +25,6 @@ __all__ = [
     "DamagesExpected",
     "DamagesRp",
     "HazardScenario",
-    "ModelParameter",
     "ModelParameterSet",
     "Dataset",
     "ExposureLayer",

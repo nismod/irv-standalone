@@ -158,6 +158,15 @@ dimension, including the value `0`. Models that vary by protection standard
 can include it in `parameters`, like `epoch` or `rcp`. See
 [ADR 0007](adr/0007-protection-standard-model-parameter.md).
 
+Migration `map.0039` stores each parameter set as a JSONB object. Back up the
+database, pause the app and ETL jobs, then migrate with the new backend. The
+migration stops on any parameter set whose values disagree with its canonical
+key. Use the reported IDs to resolve the discrepancies before retrying. Check
+scenario discovery and result lookup before resuming traffic and imports. To
+roll back, keep the app and ETL jobs paused, run `python manage.py migrate map 0038`
+with the new backend to restore the parameter rows, then restart the previous
+backend. See [ADR 0008](adr/0008-model-parameter-sets-as-jsonb.md) for the decision.
+
 The first time that you run the Django app, the backend database will be empty.
 The next step runs `pg_restore` to load data to the database from a backup.
 This runs `pg_restore` on the host against the database running in

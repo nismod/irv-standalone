@@ -68,6 +68,39 @@ class ModelScenarioTests(TestCase):
         rows = self.client.get("/map/model-scenarios/damages_expected", {"hazard": "flood"}).json()
         self.assertEqual({row["parameters"]["rcp"] for row in rows}, {"4.5", "8.5"})
 
+    def test_discovery_orders_scenarios_by_parameter_name(self):
+        first = {"z": 1, "aa": 0}
+        second = {"b": 0}
+        self.damage(self.features[0], second)
+        self.damage(self.features[0], first)
+        rows = self.client.get("/map/model-scenarios/damages_expected", {"hazard": "flood"}).json()
+        self.assertEqual([row["parameters"] for row in rows], [first, second])
+
+    def test_exact_lookup_preserves_parameter_value_types(self):
+        feature = self.features[0]
+        cases = [
+            ({"gwl": 2, "epoch": 2050}, {"epoch": 2050, "gwl": 2.0}),
+            ({"gwl": "2", "epoch": 2050}, {"gwl": "2", "epoch": 2050}),
+            ({"gwl": 2}, {"gwl": 2}),
+            ({"gwl": 2, "epoch": None}, {"gwl": 2, "epoch": None}),
+            ({"gwl": 2, "epoch": 2050, "slr": 0.5}, {"gwl": 2, "epoch": 2050, "slr": 0.5}),
+        ]
+        for amount, (stored, _) in enumerate(cases, start=1):
+            self.damage(feature, stored, amount=amount)
+        for amount, (_, selection) in enumerate(cases, start=1):
+            with self.subTest(selection=selection):
+                query = {
+                    "layer": "roads",
+                    "field": "ead_mean",
+                    "dimensions": json.dumps({"hazard": "flood", "parameters": selection}),
+                }
+                response = self.client.post(
+                    "/map/attributes/damages_expected?" + urlencode(query),
+                    {"ids": [feature.pk]}, format="json",
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json(), {str(feature.pk): amount})
+
     def test_groups_combinations_before_checking_the_feature_scope(self):
         self.damage(self.features[0], {"gwl": 2})
         self.damage(self.features[1], {"gwl": 4})
@@ -84,17 +117,20 @@ class ModelScenarioTests(TestCase):
         self.assertNotIn('SELECT DISTINCT', discovery_queries[0])
 
     def test_adaptation_options_and_protector_scope(self):
+        parameters = {"gwl": 2, "slr": 0.5, "epoch": None}
         for protector, name in ((123, "Wall"), (456, "Raise")):
             AdaptationCostBenefit.objects.create(
                 feature=self.features[0], hazard="flood", protector_feature_id=protector,
-                parameter_set=ModelParameterSet.for_values("adaptation", {"gwl": 2, "slr": 0.5}),
+                parameter_set=ModelParameterSet.for_values("adaptation", parameters),
                 adaptation_name=name, adaptation_protection_level=50,
             )
         response = self.client.get("/map/model-scenarios/adaptation", {"protector_id": 123})
         self.assertEqual(response.json(), [{
-            "hazard": "flood", "parameters": {"gwl": 2, "slr": 0.5},
+            "hazard": "flood", "parameters": parameters,
             "adaptation_name": "Wall", "adaptation_protection_level": 50.0,
         }])
+        response = self.client.get("/map/features/123/protected-by", {"parameters": json.dumps(parameters)})
+        self.assertEqual([row["parameters"] for row in response.json()], [parameters])
         self.assertEqual(self.client.get("/map/model-scenarios/adaptation", {"protector_id": "bad"}).status_code, 400)
         self.assertEqual(self.client.get("/map/model-scenarios/damages_expected", {"protector_id": 123}).status_code, 400)
 

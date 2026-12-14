@@ -2,7 +2,9 @@ import json
 
 from django.contrib.auth.models import Group, User
 from django.contrib.gis.geos import Point
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from map.models import (
@@ -84,6 +86,22 @@ class FeatureAPIAccessTests(TestCase):
         response = self.client.get("/map/features/123/protected-by", {"parameters": json.dumps(params)})
         self.assertEqual(response.json(), [])
         self.assertEqual(self.client.get("/map/model-scenarios/adaptation", {"protector_id": 123}).json()[0]["parameters"], {"scenario": "allowed"})
+
+    def test_result_list_fetches_shared_parameter_sets_in_one_query(self):
+        feature = Feature.objects.create(
+            string_id="another", layer=self.features["allowed"].layer,
+            properties={}, geom=Point(1, 1, srid=4326),
+        )
+        DamagesExpected.objects.create(feature=feature, scenario=self.damages["allowed"].scenario)
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get("/map/damages-expected")
+        self.assertEqual(
+            [row["parameters"] for row in response.json()["results"]],
+            [{"scenario": "allowed"}] * 2,
+        )
+        parameter_queries = [query["sql"] for query in queries if '"model_parameter_set"' in query["sql"]]
+        self.assertEqual(len(parameter_queries), 1)
+        self.assertIn('FROM "model_parameter_set"', parameter_queries[0])
 
     def test_feature_detail_and_results_hide_restricted_hazards(self):
         hazard = Dataset.objects.create(id="secret", label="Secret", group="hazards")

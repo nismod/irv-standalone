@@ -1,4 +1,4 @@
-from django.db.models import OuterRef, Prefetch, Subquery
+from django.db.models import OuterRef, Subquery
 from django.db import connections
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
@@ -6,15 +6,16 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from map.permissions import accessible_feature_layers, inaccessible_hazard_ids
+from map.serializers import ModelParametersField
 
 from map.models import (
-    AdaptationCostBenefit, DamagesExpected, Feature, HazardScenario, ModelParameter, ModelParameterSet,
+    AdaptationCostBenefit, DamagesExpected, Feature, HazardScenario, ModelParameterSet,
 )
 
 
 class ModelScenarioSerializer(serializers.Serializer):
     hazard = serializers.CharField()
-    parameters = serializers.DictField(child=serializers.JSONField())
+    parameters = ModelParametersField()
     adaptation_name = serializers.CharField(required=False)
     adaptation_protection_level = serializers.FloatField(required=False)
 
@@ -158,10 +159,9 @@ class ModelScenariosView(APIView):
                 row["hazard"], row["parameter_set_id"] = damage_scenarios[row.pop("scenario_id")]
         parameter_sets = ModelParameterSet.objects.filter(
             pk__in={row["parameter_set_id"] for row in rows},
-        ).prefetch_related(Prefetch(
-            "parameters", queryset=ModelParameter.objects.order_by("name"),
-        ))
-        values = {item.pk: item.values for item in parameter_sets}
+        ).values_list("pk", "parameters")
+        # The scenario sort below previously received dicts in parameter name order.
+        values = {pk: dict(sorted(parameters.items())) for pk, parameters in parameter_sets}
         payload = [
             {"parameters": values[row.pop("parameter_set_id")], **row}
             for row in rows

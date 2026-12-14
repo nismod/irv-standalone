@@ -88,7 +88,7 @@ class AttributeLookupViewTests(TestCase):
         first = make_parameter_set("damages_expected", gwl=2.0, slr=0.5)
         second = make_parameter_set("damages_expected", slr=0.5, gwl=2)
         self.assertEqual(first.pk, second.pk)
-        self.assertEqual(first.parameters.count(), 2)
+        self.assertEqual(second.parameters, {"gwl": 2.0, "slr": 0.5})
 
     def test_result_ids_are_unique(self):
         cases = [
