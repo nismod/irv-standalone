@@ -22,7 +22,6 @@ from map.models import (
     RasterLayer,
     Feature,
     FeatureLayer,
-    ModelParameter,
     ModelParameterSet,
     SyntheticDataRun,
 )
@@ -122,7 +121,6 @@ class SyntheticResultsTests(TestCase):
         for model in (
             *RESULT_MODELS.values(),
             ModelParameterSet,
-            ModelParameter,
             Hazard,
             HazardScenario,
             SyntheticDataRun,
@@ -198,8 +196,8 @@ class SyntheticResultsTests(TestCase):
             "fluvial.sqlite", filters={"type": "fluvial"}
         )
         self.assertEqual(DamagesRp.objects.count(), 1)
-        for parameters in ModelParameterSet.objects.all():
-            self.assertEqual(parameters.values, {"rcp": "4.5", "epoch": 2050})
+        for parameter_set in ModelParameterSet.objects.all():
+            self.assertEqual(parameter_set.parameters, {"rcp": "4.5", "epoch": 2050})
 
     def test_repeat_is_noop_and_clear_then_reseed_reproduces_values(self):
         self.seed()
@@ -214,7 +212,6 @@ class SyntheticResultsTests(TestCase):
         for model in (
             *RESULT_MODELS.values(),
             ModelParameterSet,
-            ModelParameter,
             SyntheticDataRun,
         ):
             self.assertEqual(model.objects.count(), 0)
@@ -278,7 +275,6 @@ class SyntheticResultsTests(TestCase):
         for model in (
             *RESULT_MODELS.values(),
             ModelParameterSet,
-            ModelParameter,
             SyntheticDataRun,
         ):
             self.assertEqual(model.objects.count(), 0)

@@ -18,7 +18,6 @@ from map.serializers import (
     NetworkLayerStyleSerializer,
     RasterLayerSerializer,
     FeatureLayerSerializer,
-    with_model_parameters,
 )
 from map.models import (
     Feature,
@@ -43,13 +42,15 @@ class FeatureViewset(viewsets.ReadOnlyModelViewSet):
         if self.action == "retrieve":
             restricted = inaccessible_hazard_ids(self.request.user)
             return queryset.prefetch_related(
-                Prefetch("adaptationcostbenefit_set", queryset=with_model_parameters(AdaptationCostBenefit.objects.exclude(hazard__in=restricted))),
-                Prefetch("damagesexpected_set", queryset=with_model_parameters(
-                    DamagesExpected.objects.exclude(scenario__hazard_id__in=restricted), "scenario__parameter_set",
-                )),
-                Prefetch("damagesrp_set", queryset=with_model_parameters(
-                    DamagesRp.objects.exclude(scenario__hazard_id__in=restricted), "scenario__parameter_set",
-                )),
+                Prefetch("adaptationcostbenefit_set", queryset=AdaptationCostBenefit.objects.exclude(
+                    hazard__in=restricted,
+                ).prefetch_related("parameter_set")),
+                Prefetch("damagesexpected_set", queryset=DamagesExpected.objects.exclude(
+                    scenario__hazard_id__in=restricted,
+                ).select_related("scenario").prefetch_related("scenario__parameter_set")),
+                Prefetch("damagesrp_set", queryset=DamagesRp.objects.exclude(
+                    scenario__hazard_id__in=restricted,
+                ).select_related("scenario").prefetch_related("scenario__parameter_set")),
             )
         return queryset
 
@@ -66,9 +67,9 @@ class AdaptationCostBenefitViewset(viewsets.ReadOnlyModelViewSet):
     lookup_field = "id"
 
     def get_queryset(self):
-        return with_model_parameters(super().get_queryset().filter(
+        return super().get_queryset().filter(
             feature__layer__in=accessible_feature_layers(self.request.user)
-        ).exclude(hazard__in=inaccessible_hazard_ids(self.request.user)))
+        ).exclude(hazard__in=inaccessible_hazard_ids(self.request.user)).prefetch_related("parameter_set")
 
 
 class DamagesExpectedViewset(viewsets.ReadOnlyModelViewSet):
@@ -78,9 +79,11 @@ class DamagesExpectedViewset(viewsets.ReadOnlyModelViewSet):
     lookup_field = "id"
 
     def get_queryset(self):
-        return with_model_parameters(super().get_queryset().filter(
+        return super().get_queryset().filter(
             feature__layer__in=accessible_feature_layers(self.request.user)
-        ).exclude(scenario__hazard_id__in=inaccessible_hazard_ids(self.request.user)), "scenario__parameter_set")
+        ).exclude(scenario__hazard_id__in=inaccessible_hazard_ids(self.request.user)).select_related(
+            "scenario"
+        ).prefetch_related("scenario__parameter_set")
 
 
 class DamagesRpViewset(viewsets.ReadOnlyModelViewSet):
@@ -90,9 +93,11 @@ class DamagesRpViewset(viewsets.ReadOnlyModelViewSet):
     lookup_field = "id"
 
     def get_queryset(self):
-        return with_model_parameters(super().get_queryset().filter(
+        return super().get_queryset().filter(
             feature__layer__in=accessible_feature_layers(self.request.user)
-        ).exclude(scenario__hazard_id__in=inaccessible_hazard_ids(self.request.user)), "scenario__parameter_set")
+        ).exclude(scenario__hazard_id__in=inaccessible_hazard_ids(self.request.user)).select_related(
+            "scenario"
+        ).prefetch_related("scenario__parameter_set")
 
 
 class DatasetViewset(viewsets.ReadOnlyModelViewSet):

@@ -77,6 +77,7 @@ class HazardScenarioMigrationTests(TransactionTestCase):
                              .values_list("hazard_id", flat=True)), {"flood", "storm"})
         self.assertTrue(migrated.get_model("map", "AdaptationCostBenefit").objects.filter(id=adaptation.id).exists())
 
+        MigrationExecutor(connection).migrate(executor.loader.graph.leaf_nodes())
         client = APIClient()
         client.force_authenticate(get_user_model().objects.create_superuser(username="migration-reader"))
         for route, result, hazard, measure, value in (

@@ -40,7 +40,7 @@ class JamaicaETLTests(TestCase):
         import_results(DamagesExpected, 'damages_expected', keys, fields, yield_expected_damages(path))
         import_results(DamagesExpected, 'damages_expected', keys, fields, yield_expected_damages(path))
         row = DamagesExpected.objects.get()
-        self.assertEqual(row.scenario.parameter_set.values, {'rcp': '4.5', 'epoch': 2050})
+        self.assertEqual(row.scenario.parameter_set.parameters, {'rcp': '4.5', 'epoch': 2050})
         self.assertEqual(row.ead_mean, 7)
         with self.assertRaisesRegex(ValueError, 'Duplicate'):
             import_results(DamagesExpected, 'damages_expected', keys, fields,

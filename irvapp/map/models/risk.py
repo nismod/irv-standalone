@@ -1,5 +1,8 @@
+import json
+
 from django.contrib.gis.db import models
 from django.db.models import BigIntegerField, Func
+from django.db.models.lookups import Exact
 
 from map.model_parameters import canonical_parameter_key
 
@@ -28,6 +31,7 @@ class ModelParameterSet(models.Model):
 
     model_type = models.CharField(max_length=32)
     canonical_key = models.TextField()
+    parameters = models.JSONField()
 
     class Meta:
         db_table = "model_parameter_set"
@@ -36,55 +40,35 @@ class ModelParameterSet(models.Model):
                 fields=["model_type", "canonical_key"],
                 name="unique_model_parameter_set",
             ),
+            models.CheckConstraint(
+                condition=Exact(
+                    Func("parameters", function="jsonb_typeof", output_field=models.CharField()),
+                    models.Value("object"),
+                ),
+                name="model_parameter_set_parameters_object",
+            ),
         ]
 
     @classmethod
     def for_values(cls, model_type, values):
-        canonical_key = canonical_parameter_key(values)
-        parameter_set, _ = cls.objects.get_or_create(
-            model_type=model_type, canonical_key=canonical_key
-        )
-        for name, value in values.items():
-            ModelParameter.objects.get_or_create(
-                parameter_set=parameter_set,
-                name=name,
-                defaults={"value": value},
-            )
+        parameter_set, _ = cls.get_or_create_for_values(model_type, values)
         return parameter_set
 
-    @property
-    def values(self):
-        prefetched_parameters = getattr(self, "prefetched_parameters", None)
-        if prefetched_parameters is None:
-            prefetched_parameters = getattr(self, "_prefetched_objects_cache", {}).get(
-                "parameters"
-            )
-        if prefetched_parameters is not None:
-            return {
-                item.name: item.value
-                for item in sorted(prefetched_parameters, key=lambda item: item.name)
-            }
-        return {
-            item.name: item.value
-            for item in self.parameters.order_by("name")
-        }
-
-
-class ModelParameter(models.Model):
-    parameter_set = models.ForeignKey(
-        ModelParameterSet, models.CASCADE, related_name="parameters"
-    )
-    name = models.CharField(max_length=64)
-    value = models.JSONField()
-
-    class Meta:
-        db_table = "model_parameter"
-        constraints = [
-            models.UniqueConstraint(
-                fields=["parameter_set", "name"],
-                name="unique_parameter_name_per_set",
-            ),
-        ]
+    @classmethod
+    def get_or_create_for_values(cls, model_type, values):
+        if not isinstance(values, dict):
+            raise ValueError("Model parameters must be a JSON object.")
+        if any(not isinstance(name, str) or len(name) > 64 for name in values):
+            raise ValueError("Model parameter names must be strings of at most 64 characters.")
+        canonical_key = canonical_parameter_key(values)
+        parameter_set, created = cls.objects.get_or_create(
+            model_type=model_type,
+            canonical_key=canonical_key,
+            defaults={"parameters": lambda: json.loads(canonical_key)},
+        )
+        if not created and canonical_parameter_key(parameter_set.parameters) != canonical_key:
+            raise ValueError(f"Inconsistent existing parameter set {parameter_set.pk}.")
+        return parameter_set, created
 
 
 class HazardScenario(models.Model):

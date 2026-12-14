@@ -6,12 +6,6 @@ from django.db import connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 
-from map.models import ModelParameterSet
-
-
-def make_parameter_set(model_type, **values):
-    return ModelParameterSet.for_values(model_type, values)
-
 
 class NpvRemovalMigrationTests(TransactionTestCase):
     def test_reverse_recreates_sequence_and_forward_removes_it(self):
@@ -63,6 +57,7 @@ class ParameterKeyMigrationTests(TransactionTestCase):
         executor.migrate(target)
         self.migration_apps = executor.loader.project_state(target).apps
         self.damages_expected = self.migration_apps.get_model("map", "DamagesExpected")
+        self.parameter_sets = self.migration_apps.get_model("map", "ModelParameterSet").objects
         layer = FeatureLayer.objects.create(
             layer_name="roads", sector="transport", subsector="road", asset_type="edge"
         )
@@ -70,12 +65,14 @@ class ParameterKeyMigrationTests(TransactionTestCase):
             string_id="road-1", layer=layer, properties={}, geom=Point(0, 0, srid=4326)
         )
 
+    def create_parameter_set(self, canonical_key, value):
+        parameter_set = self.parameter_sets.create(model_type="damages_expected", canonical_key=canonical_key)
+        parameter_set.parameters.create(name="gwl", value=value)
+        return parameter_set
+
     def test_parameter_key_migration_merges_nonoverlapping_results(self):
-        legacy = ModelParameterSet.objects.create(
-            model_type="damages_expected", canonical_key='{"gwl":2.0}'
-        )
-        legacy.parameters.create(name="gwl", value=2.0)
-        retained = make_parameter_set("damages_expected", gwl=2)
+        legacy = self.create_parameter_set('{"gwl":2.0}', 2.0)
+        retained = self.create_parameter_set('{"gwl":2}', 2)
         result = self.damages_expected.objects.create(
             feature_id=self.feature_1.pk, parameter_set_id=legacy.pk,
             hazard="flood", protection_standard=0, ead_mean=10,
@@ -90,24 +87,20 @@ class ParameterKeyMigrationTests(TransactionTestCase):
         result = self.damages_expected.objects.get(id=result.id)
         self.assertEqual(result.parameter_set_id, retained.pk)
         self.assertEqual(result.ead_mean, 10)
-        self.assertFalse(ModelParameterSet.objects.filter(pk=legacy.pk).exists())
+        self.assertFalse(self.parameter_sets.filter(pk=legacy.pk).exists())
         self.assertEqual(self.damages_expected.objects.count(), 2)
 
     def test_parameter_key_migration_normalizes_a_single_legacy_set(self):
-        legacy = ModelParameterSet.objects.create(
-            model_type="damages_expected", canonical_key='{"gwl":2.0}'
-        )
-        legacy.parameters.create(name="gwl", value=2.0)
+        legacy = self.create_parameter_set('{"gwl":2.0}', 2.0)
         migration = import_module("map.migrations.0020_normalize_parameter_keys")
         migration.normalize_parameter_keys(self.migration_apps, SimpleNamespace(connection=connection))
-        self.assertEqual(make_parameter_set("damages_expected", gwl=2).pk, legacy.pk)
+        self.assertEqual(self.parameter_sets.get(canonical_key='{"gwl":2}').pk, legacy.pk)
 
     def test_parameter_key_migration_preserves_overlapping_results(self):
-        legacy = ModelParameterSet.objects.create(
-            model_type="damages_expected", canonical_key='{"gwl":2.0}'
-        )
-        legacy.parameters.create(name="gwl", value=2.0)
-        retained = make_parameter_set("damages_expected", gwl=2)
+        legacy = self.create_parameter_set('{"gwl":2.0}', 2.0)
+        retained = self.create_parameter_set('{"gwl":2}', 2)
+        self.addCleanup(self.parameter_sets.filter(pk=legacy.pk).delete)
+        self.addCleanup(self.damages_expected.objects.filter(parameter_set_id=legacy.pk).delete)
         for parameter_set, damage in ((legacy, 10), (retained, 20)):
             self.damages_expected.objects.create(
                 feature_id=self.feature_1.pk, parameter_set_id=parameter_set.pk,
@@ -116,7 +109,7 @@ class ParameterKeyMigrationTests(TransactionTestCase):
         migration = import_module("map.migrations.0020_normalize_parameter_keys")
         with self.assertRaisesMessage(RuntimeError, "overlapping"), transaction.atomic():
             migration.normalize_parameter_keys(self.migration_apps, SimpleNamespace(connection=connection))
-        self.assertEqual(ModelParameterSet.objects.count(), 2)
+        self.assertEqual(self.parameter_sets.count(), 2)
         self.assertEqual(
             list(self.damages_expected.objects.order_by("ead_mean").values_list("ead_mean", flat=True)),
             [10, 20],

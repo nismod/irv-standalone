@@ -2,7 +2,7 @@ import json
 
 from django.db import IntegrityError, migrations
 
-from map.model_parameters import canonical_parameter_key
+from map.model_parameters import legacy_parameter_key
 
 
 def normalize_parameter_keys(apps, schema_editor):
@@ -10,7 +10,7 @@ def normalize_parameter_keys(apps, schema_editor):
     alias = schema_editor.connection.alias
     groups = {}
     for parameter_set in ParameterSet.objects.using(alias).order_by("id"):
-        key = canonical_parameter_key(json.loads(parameter_set.canonical_key))
+        key = legacy_parameter_key(json.loads(parameter_set.canonical_key))
         groups.setdefault((parameter_set.model_type, key), []).append(parameter_set)
 
     for (model_type, key), parameter_sets in groups.items():
