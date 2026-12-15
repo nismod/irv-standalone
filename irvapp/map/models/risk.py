@@ -162,7 +162,6 @@ class DamagesRp(models.Model):
     feature = models.ForeignKey(Feature, models.CASCADE)
     scenario = models.ForeignKey(HazardScenario, models.PROTECT, db_index=False)
     rp = models.IntegerField()
-    exposure = models.FloatField(blank=True, null=True)
     damage_q05 = models.FloatField(blank=True, null=True)
     damage_q25 = models.FloatField(blank=True, null=True)
     damage_q50 = models.FloatField(blank=True, null=True)

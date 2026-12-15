@@ -18,7 +18,7 @@ from result_import import import_results
 RP_COLUMN = re.compile(
     r"^(\w+)__rp_(\d+)__rcp_([\w.]+)__epoch_(\d+)__?conf_([^_]+)(?:_+(\w+))?$"
 )
-OTHER_FIELDS = ("exposure", "loss_amin", "loss_mean", "loss_amax")
+OTHER_FIELDS = ("loss_amin", "loss_mean", "loss_amax")
 RP_VALUE_FIELDS = (*DAMAGE_QUANTILE_FIELDS, *OTHER_FIELDS)
 
 
@@ -101,12 +101,11 @@ def yield_return_period_damages(exposure_fname, damage_fname, loss_fname):
             if not uids[0] == uids[1] == uids[2]:
                 raise ValueError("Exposure, damage and loss files have different UID order")
 
-            exp_df = parse_rp_damage_batch(exp_batch).rename(columns={"none": "exposure"})
             loss_df = parse_rp_damage_batch(loss_batch).rename(columns={
                 "amin": "loss_amin", "mean": "loss_mean", "amax": "loss_amax",
             })
             other = {}
-            for row in exp_df.join(loss_df, how="outer").fillna(0).reset_index().itertuples():
+            for row in loss_df.fillna(0).reset_index().itertuples():
                 key = (int(row.uid), row.hazard, int(row.rp), row.rcp, int(row.epoch), row.conf)
                 other[key] = {field: getattr(row, field, 0) for field in OTHER_FIELDS}
 

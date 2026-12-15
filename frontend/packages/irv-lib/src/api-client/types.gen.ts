@@ -88,7 +88,6 @@ export type DamagesRp = {
         [key: string]: unknown;
     };
     rp: number;
-    exposure?: number | null;
     damage_q05?: number | null;
     damage_q25?: number | null;
     damage_q50?: number | null;
@@ -424,7 +423,6 @@ export type DamagesExpectedWritable = {
 
 export type DamagesRpWritable = {
     rp: number;
-    exposure?: number | null;
     damage_q05?: number | null;
     damage_q25?: number | null;
     damage_q50?: number | null;

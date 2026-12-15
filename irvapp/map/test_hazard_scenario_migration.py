@@ -60,7 +60,7 @@ class HazardScenarioMigrationTests(TransactionTestCase):
         storm = LegacyExpected.objects.create(feature=feature, hazard="storm", protection_standard=0,
                                              ead_mean=20, parameter_set=parameters["damages_expected"])
         period = apps.get_model("map", "DamagesRp").objects.create(
-            feature=feature, hazard="flood", rp=100, damage_mean=30, exposure=5,
+            feature=feature, hazard="flood", rp=100, damage_mean=30,
             parameter_set=parameters["damages_rp"],
         )
         adaptation = apps.get_model("map", "AdaptationCostBenefit").objects.create(
