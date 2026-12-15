@@ -17,7 +17,7 @@ def insert_fixtures(model, model_type, features, scenarios, seed, adaptations):
     quote = connection.ops.quote_name
     dimensions = {
         "damages_expected": [],
-        "damages_rp": ["rp", "exposure"],
+        "damages_rp": ["rp"],
         "adaptation": [
             "adaptation_name",
             "adaptation_protection_level",
@@ -56,8 +56,7 @@ def insert_fixtures(model, model_type, features, scenarios, seed, adaptations):
             FROM metrics
         """,
         "damages_rp": """
-            SELECT period_values.*, round((damage * 0.35)::numeric, 2) AS loss,
-                CASE WHEN damage IS NULL THEN NULL WHEN damage = 0 THEN 0 ELSE 1 END AS exposure
+            SELECT period_values.*, round((damage * 0.35)::numeric, 2) AS loss
             FROM (
                 SELECT metrics.*, rp,
                     CASE WHEN position %% 10 = 9 THEN NULL

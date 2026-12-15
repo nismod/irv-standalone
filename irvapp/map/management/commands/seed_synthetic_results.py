@@ -556,7 +556,6 @@ class Command(BaseCommand):
                 DamagesRp(
                     **common("damages_rp"),
                     rp=rp,
-                    exposure=None if damage is None else (0 if damage == 0 else 1),
                     **synthetic_quantiles(damage),
                     **uncertainty(
                         "loss", None if damage is None else round(damage * 0.35, 2)

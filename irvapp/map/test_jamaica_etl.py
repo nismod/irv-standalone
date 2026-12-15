@@ -120,8 +120,8 @@ class JamaicaETLTests(ParquetFixture, TestCase):
 
         def rows():
             for rp in range(1001):
-                yield params, {'feature_id': 10, 'hazard': 'fluvial', 'rp': rp, 'exposure': 1}
-            yield params, {'feature_id': 10, 'hazard': 'fluvial', 'rp': 0, 'exposure': 2}
+                yield params, {'feature_id': 10, 'hazard': 'fluvial', 'rp': rp}
+            yield params, {'feature_id': 10, 'hazard': 'fluvial', 'rp': 0}
 
         with self.assertRaisesRegex(ValueError, 'Duplicate'):
             import_results(DamagesRp, 'damages_rp', keys, RP_VALUE_FIELDS, rows())
@@ -140,7 +140,7 @@ class JamaicaETLTests(ParquetFixture, TestCase):
         keys = ['scenario', 'feature', 'rp']
         import_results(DamagesRp, 'damages_rp', keys, RP_VALUE_FIELDS, yield_return_period_damages(exposure, damage, loss))
         row = DamagesRp.objects.get()
-        self.assertEqual((row.exposure, row.damage_q50, row.loss_mean), (5, 0, 3))
+        self.assertEqual((row.damage_q50, row.loss_mean), (0, 3))
         other = self.parquet('other.parquet', {'uid': [99], column: [2.]})
         with self.assertRaisesRegex(ValueError, 'different UID order'):
             list(yield_return_period_damages(other, damage, loss))
@@ -290,7 +290,7 @@ class DamageQuantileCutoverTests(ParquetFixture, TransactionTestCase):
             feature_id=feature.id, scenario_id=expected_scenario.id, ead_mean=25, eael_mean=9,
         )
         period = legacy.get_model("map", "DamagesRp").objects.create(
-            feature_id=feature.id, scenario_id=rp_scenario.id, rp=100, exposure=3, loss_mean=8,
+            feature_id=feature.id, scenario_id=rp_scenario.id, rp=100, loss_mean=8,
         )
         legacy.get_model("map", "DamagesRp").objects.create(
             feature_id=feature.id, scenario_id=other_scenario.id, rp=50,
@@ -351,7 +351,7 @@ class DamageQuantileCutoverTests(ParquetFixture, TransactionTestCase):
         self.assertEqual(stored_period.pk, (rp_scenario.id, feature.id, 100))
         self.assertEqual(stored_expected.eael_mean, 9)
         self.assertEqual((stored_expected.damage_q05, stored_expected.damage_q50, stored_expected.damage_q95), (0, 5, 9))
-        self.assertEqual((stored_period.exposure, stored_period.loss_mean), (3, 8))
+        self.assertEqual(stored_period.loss_mean, 8)
         self.assertTrue(all(getattr(stored_period, field) is None for field in DAMAGE_QUANTILE_FIELDS))
         self.assertEqual(DamagesRp.objects.get(scenario=other_scenario).damage_q50, 3)
         for invalid in (None, -1, float("nan"), float("inf")):
