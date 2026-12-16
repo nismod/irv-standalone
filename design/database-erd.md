@@ -153,7 +153,11 @@ erDiagram
         bigint feature_id FK
         bigint scenario_id FK
         int rp
-        float damage_quantiles
+        float damage_q05
+        float damage_q25
+        float damage_q50
+        float damage_q75
+        float damage_q95
     }
     ADAPTATION_COST_BENEFIT_RESULT {
         bigint id PK

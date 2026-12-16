@@ -164,6 +164,15 @@ class AdaptationDamage(models.Model):
     damage_q75 = models.FloatField(blank=True, null=True)
     damage_q95 = models.FloatField(blank=True, null=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["intervention", "feature", "scenario", "rp"],
+                name="adapt_damage_unique_scenario_rp",
+            ),
+            damage_quantiles_constraint("adaptation_damage"),
+        ]
+
 
 class AdaptationCostBenefitResult(models.Model):
     intervention = models.ForeignKey(AdaptationIntervention, models.CASCADE, related_name="cost_benefit_results")
@@ -171,6 +180,12 @@ class AdaptationCostBenefitResult(models.Model):
     scenario = models.ForeignKey(HazardScenario, models.PROTECT)
     cost_npv = models.FloatField(blank=True, null=True)
     benefit_npv = models.FloatField(blank=True, null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=["intervention", "feature", "scenario"],
+            name="adapt_cb_unique_scenario",
+        )]
 
 
 class DamagesExpected(models.Model):
