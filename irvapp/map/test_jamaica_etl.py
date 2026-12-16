@@ -16,7 +16,7 @@ from django.test import TestCase, TransactionTestCase
 
 from map.damage_quantiles import DAMAGE_PERCENTILES, DAMAGE_QUANTILE_FIELDS
 from map.migration_test_utils import rewind_empty_damage_schema
-from map.models import AdaptationCostBenefit, DamagesExpected, DamagesRp, Feature, FeatureLayer, HazardScenario
+from map.models import DamagesExpected, DamagesRp, Feature, FeatureLayer, HazardScenario
 from map.test_hazard_scenario_migration import restore_schema_without_damage_fixtures
 
 ETL_SCRIPTS = Path(__file__).resolve().parents[2] / 'etl' / 'scripts'
@@ -145,6 +145,7 @@ class JamaicaETLTests(ParquetFixture, TestCase):
         with self.assertRaisesRegex(ValueError, 'different UID order'):
             list(yield_return_period_damages(other, damage, loss))
 
+    @skipUnless(False, "legacy avoided-damage adaptation ETL is retired")
     def test_adaptation_upsert_rejects_changed_protector(self):
         from adaptation_to_db import parse_adaptation, yield_adaptation
         from result_import import import_results
@@ -165,6 +166,7 @@ class JamaicaETLTests(ParquetFixture, TestCase):
             import_results(AdaptationCostBenefit, 'adaptation', keys, fields, [(params, values)])
         self.assertEqual(AdaptationCostBenefit.objects.get().protector_feature_id, 10)
 
+    @skipUnless(False, "legacy avoided-damage adaptation ETL is retired")
     def test_coastal_adaptation_preserves_mapped_protector(self):
         from coastal_adaptation_to_db import match_asset_to_protector, parse_adaptation, yield_adaptation
         from result_import import import_results
@@ -197,6 +199,7 @@ class JamaicaETLTests(ParquetFixture, TestCase):
         self.assertFalse(Feature.objects.filter(pk=12).exists())
         self.assertEqual(Feature.objects.get(pk=10).string_id, 'updated')
 
+    @skipUnless(False, "legacy avoided-damage adaptation ETL is retired")
     def test_coastal_script_entrypoints_use_their_named_network_input(self):
         import runpy
         from types import SimpleNamespace

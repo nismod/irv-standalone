@@ -89,28 +89,6 @@ class HazardScenario(models.Model):
         return scenario
 
 
-class AdaptationCostBenefit(models.Model):
-    pk = models.CompositePrimaryKey("parameter_set_id", "feature_id", "hazard", "adaptation_name", "adaptation_protection_level")
-    id = models.BigIntegerField(editable=False, null=True, unique=True, db_default=SequenceNextValue("adaptation_cost_benefit_id_seq"))
-    feature = models.ForeignKey(Feature, models.CASCADE)
-    hazard = models.CharField(max_length=8)
-    parameter_set = models.ForeignKey(ModelParameterSet, models.PROTECT, db_index=False)
-    adaptation_name = models.CharField()
-    adaptation_protection_level = models.FloatField()
-    protector_feature_id = models.IntegerField(blank=True, null=True)
-    adaptation_cost = models.FloatField(blank=True, null=True)
-    avoided_ead_amin = models.FloatField(blank=True, null=True)
-    avoided_ead_mean = models.FloatField(blank=True, null=True)
-    avoided_ead_amax = models.FloatField(blank=True, null=True)
-    avoided_eael_amin = models.FloatField(blank=True, null=True)
-    avoided_eael_mean = models.FloatField(blank=True, null=True)
-    avoided_eael_amax = models.FloatField(blank=True, null=True)
-
-    class Meta:
-        db_table = "adaptation_cost_benefit"
-        indexes = [models.Index(fields=["parameter_set", "hazard", "adaptation_name", "adaptation_protection_level", "feature"], name="adaptation_scenario_idx")]
-
-
 class AdaptationKind(models.Model):
     """Reusable adaptation option and its applicability assumptions."""
     name = models.CharField(max_length=128)

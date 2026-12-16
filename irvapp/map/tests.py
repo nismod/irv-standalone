@@ -15,7 +15,6 @@ from map.models import (
     AdaptationIntervention,
     AdaptationCostBenefitResult,
     AdaptationDamage,
-    AdaptationCostBenefit,
     DamagesExpected,
     DamagesRp,
     Dataset,
@@ -108,7 +107,6 @@ class AttributeLookupViewTests(TestCase):
 
     def test_result_ids_are_unique(self):
         cases = [
-            (AdaptationCostBenefit, {"adaptation_name": "wall", "adaptation_protection_level": 1.0}),
             (DamagesExpected, {}),
             (DamagesRp, {"rp": 100}),
         ]
@@ -118,13 +116,8 @@ class AttributeLookupViewTests(TestCase):
                     "feature": self.feature_1,
                     **dimensions,
                 }
-                if model is AdaptationCostBenefit:
-                    parameter_set = make_parameter_set("adaptation", gwl=2)
-                    flood = {"hazard": "flood", "parameter_set": parameter_set}
-                    storm = {"hazard": "storm", "parameter_set": parameter_set}
-                else:
-                    flood = {"scenario": HazardScenario.for_values("flood", model._meta.db_table, {"gwl": 2})}
-                    storm = {"scenario": HazardScenario.for_values("storm", model._meta.db_table, {"gwl": 2})}
+                flood = {"scenario": HazardScenario.for_values("flood", model._meta.db_table, {"gwl": 2})}
+                storm = {"scenario": HazardScenario.for_values("storm", model._meta.db_table, {"gwl": 2})}
                 result = model.objects.create(**flood, **values)
                 self.assertIsNotNone(result.id)
                 with self.assertRaises(IntegrityError), transaction.atomic():

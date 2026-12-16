@@ -17,7 +17,6 @@ from map.models import (
     AdaptationIntervention,
     AdaptationDamage,
     AdaptationCostBenefitResult,
-    AdaptationCostBenefit,
     DamagesExpected,
     DamagesRp,
     Hazard,
@@ -35,7 +34,6 @@ from map.synthetic_sql import insert_fixtures
 RESULT_MODELS = {
     "damages_expected": DamagesExpected,
     "damages_rp": DamagesRp,
-    "adaptation": AdaptationCostBenefit,
 }
 ADAPTATIONS = (
     ("Synthetic flood barrier", 50, 0.4),
@@ -449,7 +447,10 @@ class Command(BaseCommand):
                                     self.insert(key, pending[key], result_ids)
             for key in RESULT_MODELS:
                 self.insert(key, pending[key], result_ids)
-            self.generate_adaptation_model(samples, scenarios, protectors, result_scopes, config["seed"], result_ids)
+            self.generate_adaptation_model(
+                samples, scenarios, protectors, result_scopes, config["seed"],
+                result_ids, all_features=options["all_features"],
+            )
             run.result_ids = result_ids
             run.parameter_set_ids = owned_parameters
             run.save(update_fields=["result_ids", "parameter_set_ids"])
@@ -465,7 +466,7 @@ class Command(BaseCommand):
             self.style.SUCCESS(f"Created synthetic run {name!r}. {message}")
         )
 
-    def generate_adaptation_model(self, samples, scenarios, protectors, result_scopes, seed, result_ids):
+    def generate_adaptation_model(self, samples, scenarios, protectors, result_scopes, seed, result_ids, all_features=False):
         """Create synthetic options, interventions, protection links and damages."""
         result_rows, damage_rows, interventions = [], [], {}
         feature_ids = [feature_id for ids in samples.values() for feature_id in ids]
@@ -479,7 +480,12 @@ class Command(BaseCommand):
             kinds[(name, level)] = (kind, fraction)
         for layer, ids in samples.items():
             for position, feature_id in enumerate(ids):
-                protector_id = protectors[position % len(protectors)] if protectors else ids[0]
+                if protectors:
+                    protector_id = protectors[position % len(protectors)]
+                elif all_features:
+                    protector_id = ids[position // FULL_PROTECTOR_GROUP_SIZE * FULL_PROTECTOR_GROUP_SIZE]
+                else:
+                    protector_id = ids[0]
                 feature = features[feature_id]
                 for hazard, combinations in scenarios.items():
                     for item in combinations:
@@ -617,24 +623,6 @@ class Command(BaseCommand):
                     ),
                 )
             )
-        for name, level, fraction in ADAPTATIONS:
-            pending["adaptation"].append(
-                AdaptationCostBenefit(
-                    **common("adaptation"),
-                    adaptation_name=name,
-                    adaptation_protection_level=level,
-                    protector_feature_id=protector_id,
-                    adaptation_cost=cost,
-                    **uncertainty(
-                        "avoided_ead",
-                        None if annual is None else round(annual * fraction, 2),
-                    ),
-                    **uncertainty(
-                        "avoided_eael",
-                        None if loss is None else round(loss * fraction, 2),
-                    ),
-                )
-            )
 
     def insert(self, key, rows, result_ids):
         if not rows:
@@ -689,7 +677,7 @@ class Command(BaseCommand):
                     for model, field in (
                         (DamagesExpected, "scenario__parameter_set_id"),
                         (DamagesRp, "scenario__parameter_set_id"),
-                        (AdaptationCostBenefit, "parameter_set_id"),
+                        (AdaptationCostBenefitResult, "scenario__parameter_set_id"),
                     )
                 ):
                     ModelParameterSet.objects.filter(pk=parameter_set_id).delete()

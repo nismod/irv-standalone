@@ -3,7 +3,6 @@ from rest_framework import serializers
 
 from .permissions import inaccessible_raster_databases, raster_source_accessible, user_has_dataset_access
 from .models import (
-    AdaptationCostBenefit,
     AdaptationCostBenefitResult,
     DamagesExpected,
     DamagesRp,
@@ -17,19 +16,6 @@ from .models import (
 
 class ModelParametersField(serializers.DictField):
     child = serializers.JSONField(allow_null=True)
-
-
-class AdaptationCostBenefitSerializer(serializers.ModelSerializer):
-    id = serializers.IntegerField(read_only=True)
-    parameters = serializers.SerializerMethodField()
-
-    @extend_schema_field(ModelParametersField())
-    def get_parameters(self, instance):
-        return instance.parameter_set.parameters
-
-    class Meta:
-        model = AdaptationCostBenefit
-        exclude = ["parameter_set", "pk"]
 
 
 class AdaptationResultSerializer(serializers.ModelSerializer):

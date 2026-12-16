@@ -10,7 +10,7 @@ from rest_framework.test import APIClient
 from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS
 from map.models import (
     AdaptationKind, AdaptationIntervention, AdaptationCostBenefitResult,
-    AdaptationCostBenefit, DamagesExpected, DamagesRp, Dataset, Feature,
+    DamagesExpected, DamagesRp, Dataset, Feature,
     FeatureLayer, Hazard, HazardScenario, LayerIdentity, ModelParameterSet, RasterLayer,
 )
 from raster.models import RasterTileSource

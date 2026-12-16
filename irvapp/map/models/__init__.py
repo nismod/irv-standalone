@@ -11,7 +11,6 @@ from .core import (
     LayerIdentity,
 )
 from .risk import (
-    AdaptationCostBenefit,
     AdaptationKind,
     AdaptationKindCost,
     AdaptationIntervention,
@@ -26,7 +25,6 @@ from .synthetic import SyntheticDataRun
 
 __all__ = [
     "SyntheticDataRun",
-    "AdaptationCostBenefit",
     "AdaptationKind",
     "AdaptationKindCost",
     "AdaptationIntervention",

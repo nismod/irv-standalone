@@ -11,7 +11,6 @@ from drf_spectacular.utils import (
 from map.serializers import (
     FeatureSerializer,
     FeatureDetailSerializer,
-    AdaptationCostBenefitSerializer,
     AdaptationResultSerializer,
     DamagesExpectedSerializer,
     DamagesRpSerializer,
@@ -22,7 +21,6 @@ from map.serializers import (
 )
 from map.models import (
     Feature,
-    AdaptationCostBenefit,
     AdaptationCostBenefitResult,
     DamagesExpected,
     DamagesRp,
@@ -60,18 +58,6 @@ class FeatureViewset(viewsets.ReadOnlyModelViewSet):
         if self.action == "retrieve":
             return FeatureDetailSerializer
         return FeatureSerializer
-
-
-class AdaptationCostBenefitViewset(viewsets.ReadOnlyModelViewSet):
-    queryset = AdaptationCostBenefit.objects.all()
-    serializer_class = AdaptationCostBenefitSerializer
-    permission_classes = [IsAuthenticated]
-    lookup_field = "id"
-
-    def get_queryset(self):
-        return super().get_queryset().filter(
-            feature__layer__in=accessible_feature_layers(self.request.user)
-        ).exclude(hazard__in=inaccessible_hazard_ids(self.request.user)).prefetch_related("parameter_set")
 
 
 class AdaptationResultViewset(viewsets.ReadOnlyModelViewSet):

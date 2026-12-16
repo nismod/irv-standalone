@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS
 from map.models import (
     AdaptationKind, AdaptationIntervention, AdaptationCostBenefitResult, AdaptationDamage,
-    AdaptationCostBenefit, DamagesExpected, Dataset, Feature, FeatureLayer, HazardScenario, LayerIdentity, ModelParameterSet,
+    DamagesExpected, Dataset, Feature, FeatureLayer, HazardScenario, LayerIdentity, ModelParameterSet,
 )
 
 
