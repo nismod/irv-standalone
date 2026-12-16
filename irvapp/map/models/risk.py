@@ -132,6 +132,9 @@ class AdaptationKindCost(models.Model):
 
 class AdaptationIntervention(models.Model):
     adaptation_kind = models.ForeignKey(AdaptationKind, models.PROTECT, related_name="interventions")
+    protector_feature = models.ForeignKey(
+        Feature, models.PROTECT, blank=True, null=True, related_name="adaptation_interventions_as_protector",
+    )
     geometry = models.GeometryField(blank=True, null=True)
     cost_npv = models.FloatField(blank=True, null=True)
     protected_features = models.ManyToManyField(Feature, blank=True, related_name="adaptation_interventions")

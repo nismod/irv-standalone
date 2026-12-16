@@ -9,7 +9,7 @@ from map.permissions import accessible_feature_layers, inaccessible_hazard_ids
 from map.serializers import ModelParametersField
 
 from map.models import (
-    AdaptationCostBenefit, DamagesExpected, Feature, HazardScenario, ModelParameterSet,
+    AdaptationCostBenefitResult, DamagesExpected, Feature, HazardScenario, ModelParameterSet,
 )
 
 
@@ -71,12 +71,10 @@ class ModelScenariosView(APIView):
         responses=ModelScenarioSerializer(many=True),
     )
     def get(self, request, field_group):
+        if field_group == "adaptation":
+            return self._adaptation_scenarios(request)
         models = {
             "damages_expected": (DamagesExpected, ("scenario_id",)),
-            "adaptation": (
-                AdaptationCostBenefit,
-                ("parameter_set_id", "hazard", "adaptation_name", "adaptation_protection_level"),
-            ),
         }
         if field_group not in models:
             return Response({"field_group": ["Invalid field group."]}, status=400)
@@ -174,4 +172,41 @@ class ModelScenariosView(APIView):
             row.get("adaptation_protection_level", 0),
             str(row["parameters"]),
         ))
+        return Response(ModelScenarioSerializer(payload, many=True).data)
+
+    def _adaptation_scenarios(self, request):
+        hazard = request.query_params.get("hazard")
+        if hazard == "all" or len(request.query_params.getlist("hazard")) > 1:
+            return Response({"hazard": ["Select a single hazard when filtering the catalogue."]}, status=400)
+        restricted = inaccessible_hazard_ids(request.user)
+        rows = AdaptationCostBenefitResult.objects.filter(
+            feature__layer__in=accessible_feature_layers(request.user),
+        ).exclude(scenario__hazard_id__in={*restricted, "all"})
+        if hazard is not None:
+            rows = rows.filter(scenario__hazard_id=hazard)
+        for name in ("layer", "sector", "subsector", "asset_type"):
+            value = request.query_params.getlist(name) if name == "layer" else request.query_params.get(name)
+            if value:
+                rows = rows.filter(**{("feature__layer_id__in" if name == "layer" else f"feature__layer__{name}"): value})
+        protector_id = request.query_params.get("protector_id")
+        if protector_id is not None:
+            try:
+                protector_id = serializers.IntegerField().run_validation(protector_id)
+            except serializers.ValidationError as exc:
+                return Response({"protector_id": exc.detail}, status=status.HTTP_400_BAD_REQUEST)
+            rows = rows.filter(intervention__protector_feature_id=protector_id)
+        combinations = rows.values_list(
+            "scenario__hazard_id", "scenario__parameter_set_id",
+            "intervention__adaptation_kind__name",
+            "intervention__adaptation_kind__standard_of_protection",
+        ).distinct()
+        parameter_ids = {item[1] for item in combinations}
+        parameters = dict(ModelParameterSet.objects.filter(pk__in=parameter_ids).values_list("pk", "parameters"))
+        payload = [{
+            "hazard": hazard_code,
+            "parameters": dict(sorted(parameters[parameter_id].items())),
+            "adaptation_name": name,
+            "adaptation_protection_level": protection,
+        } for hazard_code, parameter_id, name, protection in combinations]
+        payload.sort(key=lambda row: (row["hazard"], row["adaptation_name"], row["adaptation_protection_level"], str(row["parameters"])))
         return Response(ModelScenarioSerializer(payload, many=True).data)

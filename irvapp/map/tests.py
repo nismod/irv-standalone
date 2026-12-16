@@ -11,6 +11,10 @@ from raster.models import RasterTileSource
 
 from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS
 from map.models import (
+    AdaptationKind,
+    AdaptationIntervention,
+    AdaptationCostBenefitResult,
+    AdaptationDamage,
     AdaptationCostBenefit,
     DamagesExpected,
     DamagesRp,
@@ -253,31 +257,43 @@ class AttributeLookupViewTests(TestCase):
         self.assertEqual(response.json()["items"][0]["value"], 12.0)
 
     def test_protected_features_match_equivalent_numeric_parameters(self):
-        AdaptationCostBenefit.objects.create(
-            parameter_set=make_parameter_set("adaptation", gwl=2.0),
-            feature=self.feature_1,
-            hazard="flood",
-            adaptation_name="wall",
-            adaptation_protection_level=1.0,
-            protector_feature_id=123,
+        scenario = HazardScenario.for_values("flood", "damages_expected", {"gwl": 2.0})
+        kind = AdaptationKind.objects.create(name="wall", standard_of_protection=1.0)
+        intervention = AdaptationIntervention.objects.create(
+            adaptation_kind=kind, protector_feature=self.feature_1,
+        )
+        AdaptationCostBenefitResult.objects.create(
+            feature=self.feature_1, intervention=intervention, scenario=scenario,
+        )
+        AdaptationDamage.objects.create(
+            feature=self.feature_1, intervention=intervention, scenario=scenario,
+            damage_q05=1, damage_q25=2, damage_q50=3, damage_q75=4, damage_q95=5,
+        )
+        DamagesExpected.objects.create(
+            feature=self.feature_1, scenario=scenario,
+            **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 8.0),
         )
         response = self.client.get(
-            "/map/features/123/protected-by",
+            f"/map/features/{self.feature_1.id}/protected-by",
             {"parameters": json.dumps({"gwl": 2})},
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()[0]["id"], self.feature_1.id)
 
     def test_adaptation_lookup_cost_benefit_ratio(self):
-        AdaptationCostBenefit.objects.create(
-            parameter_set=make_parameter_set("adaptation", rcp='8.5'),
-            feature=self.feature_1,
-            hazard="flood",
-            adaptation_name="wall",
-            adaptation_protection_level=1.0,
-            adaptation_cost=20.0,
-            avoided_ead_mean=10.0,
-            avoided_eael_mean=15.0,
+        scenario = HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5"})
+        kind = AdaptationKind.objects.create(name="wall", standard_of_protection=1.0)
+        intervention = AdaptationIntervention.objects.create(adaptation_kind=kind)
+        AdaptationCostBenefitResult.objects.create(
+            feature=self.feature_1, intervention=intervention, scenario=scenario, cost_npv=20.0,
+        )
+        AdaptationDamage.objects.create(
+            feature=self.feature_1, intervention=intervention, scenario=scenario,
+            damage_q05=5, damage_q25=7, damage_q50=10, damage_q75=12, damage_q95=15,
+        )
+        DamagesExpected.objects.create(
+            feature=self.feature_1, scenario=scenario,
+            damage_q05=15, damage_q25=20, damage_q50=35, damage_q75=40, damage_q95=45,
         )
 
         response = self.client.post(
@@ -540,20 +556,25 @@ class FeatureRouteTests(TestCase):
         self.assertEqual(response.json()["items"][0]["value"], 10.0)
 
     def test_protected_features_returns_adaptation_options(self):
-        AdaptationCostBenefit.objects.create(
-            parameter_set=make_parameter_set("adaptation", rcp='8.5'),
-            feature=self.feature_1,
-            hazard="flood",
-            adaptation_name="wall",
-            adaptation_protection_level=1.0,
-            protector_feature_id=123,
-            adaptation_cost=20.0,
-            avoided_ead_mean=10.0,
-            avoided_eael_mean=15.0,
+        scenario = HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5"})
+        kind = AdaptationKind.objects.create(name="wall", standard_of_protection=1.0)
+        intervention = AdaptationIntervention.objects.create(
+            adaptation_kind=kind, protector_feature=self.feature_1,
+        )
+        AdaptationCostBenefitResult.objects.create(
+            feature=self.feature_1, intervention=intervention, scenario=scenario, cost_npv=20.0,
+        )
+        AdaptationDamage.objects.create(
+            feature=self.feature_1, intervention=intervention, scenario=scenario,
+            damage_q05=1, damage_q25=2, damage_q50=3, damage_q75=4, damage_q95=5,
+        )
+        DamagesExpected.objects.create(
+            feature=self.feature_1, scenario=scenario,
+            **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 13.0),
         )
 
         response = self.client.get(
-            "/map/features/123/protected-by",
+            f"/map/features/{self.feature_1.id}/protected-by",
             {"parameters": json.dumps({"rcp": "8.5"})},
         )
 
@@ -565,15 +586,15 @@ class FeatureRouteTests(TestCase):
         self.assertEqual(response.json()[0]["parameters"]["rcp"], "8.5")
 
     def test_feature_detail_route_returns_related_records(self):
-        AdaptationCostBenefit.objects.create(
-            parameter_set=make_parameter_set("adaptation", rcp='8.5'),
-            feature=self.feature_1,
-            hazard="flood",
-            adaptation_name="wall",
-            adaptation_protection_level=1.0,
-            adaptation_cost=20.0,
-            avoided_ead_mean=10.0,
-            avoided_eael_mean=15.0,
+        scenario = HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5", "epoch": 2050})
+        kind = AdaptationKind.objects.create(name="wall", standard_of_protection=1.0)
+        intervention = AdaptationIntervention.objects.create(adaptation_kind=kind)
+        AdaptationCostBenefitResult.objects.create(
+            feature=self.feature_1, intervention=intervention, scenario=scenario, cost_npv=20.0,
+        )
+        AdaptationDamage.objects.create(
+            feature=self.feature_1, intervention=intervention, scenario=scenario,
+            damage_q05=1, damage_q25=2, damage_q50=3, damage_q75=4, damage_q95=5,
         )
         DamagesExpected.objects.create(
             scenario=HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5", "epoch": 2050}),

@@ -32,6 +32,7 @@ class Migration(migrations.Migration):
                 ('geometry', django.contrib.gis.db.models.fields.GeometryField(blank=True, null=True, srid=4326)),
                 ('cost_npv', models.FloatField(blank=True, null=True)),
                 ('protected_features', models.ManyToManyField(blank=True, related_name='adaptation_interventions', to='map.feature')),
+                ('protector_feature', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='adaptation_interventions_as_protector', to='map.feature')),
                 ('adaptation_kind', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='interventions', to='map.adaptationkind')),
             ],
         ),
