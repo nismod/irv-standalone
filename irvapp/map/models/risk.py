@@ -113,13 +113,18 @@ class AdaptationCostBenefit(models.Model):
 
 class AdaptationKind(models.Model):
     """Reusable adaptation option and its applicability assumptions."""
-    name = models.CharField(max_length=128, unique=True)
+    name = models.CharField(max_length=128)
     standard_of_protection = models.FloatField(blank=True, null=True)
     damage_curve_scale_damage_fraction = models.FloatField(blank=True, null=True)
     damage_curve_shift_intensity = models.FloatField(blank=True, null=True)
     return_period_truncate = models.FloatField(blank=True, null=True)
     asset_types = models.ManyToManyField("FeatureLayer", blank=True, related_name="adaptation_kinds")
     hazards = models.ManyToManyField(Hazard, blank=True, related_name="adaptation_kinds")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=["name", "standard_of_protection"], name="unique_adaptation_kind_protection",
+        )]
 
 
 class AdaptationKindCost(models.Model):

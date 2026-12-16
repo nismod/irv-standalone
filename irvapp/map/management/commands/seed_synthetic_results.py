@@ -13,6 +13,10 @@ from django.db.models import Q
 from map.model_parameters import canonical_parameter_key
 from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS, SYNTHETIC_QUANTILE_FACTORS
 from map.models import (
+    AdaptationKind,
+    AdaptationIntervention,
+    AdaptationDamage,
+    AdaptationCostBenefitResult,
     AdaptationCostBenefit,
     DamagesExpected,
     DamagesRp,
@@ -362,7 +366,7 @@ class Command(BaseCommand):
                 connection.check_constraints()
                 tables = ", ".join(
                     connection.ops.quote_name(model._meta.db_table)
-                    for model in RESULT_MODELS.values()
+                    for model in (*RESULT_MODELS.values(), AdaptationCostBenefitResult, AdaptationDamage)
                 )
                 with connection.cursor() as cursor:
                     cursor.execute("TRUNCATE TABLE " + tables)
@@ -445,6 +449,7 @@ class Command(BaseCommand):
                                     self.insert(key, pending[key], result_ids)
             for key in RESULT_MODELS:
                 self.insert(key, pending[key], result_ids)
+            self.generate_adaptation_model(samples, scenarios, protectors, result_scopes, config["seed"], result_ids)
             run.result_ids = result_ids
             run.parameter_set_ids = owned_parameters
             run.save(update_fields=["result_ids", "parameter_set_ids"])
@@ -459,6 +464,56 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(f"Created synthetic run {name!r}. {message}")
         )
+
+    def generate_adaptation_model(self, samples, scenarios, protectors, result_scopes, seed, result_ids):
+        """Create synthetic options, interventions, protection links and damages."""
+        result_rows, damage_rows, interventions = [], [], {}
+        feature_ids = [feature_id for ids in samples.values() for feature_id in ids]
+        features = {row.pk: row for row in Feature.objects.filter(pk__in=feature_ids)}
+        kinds = {}
+        for name, level, fraction in ADAPTATIONS:
+            kind, _ = AdaptationKind.objects.get_or_create(
+                name=name, standard_of_protection=level,
+                defaults={"damage_curve_scale_damage_fraction": 1 - fraction},
+            )
+            kinds[(name, level)] = (kind, fraction)
+        for layer, ids in samples.items():
+            for position, feature_id in enumerate(ids):
+                protector_id = protectors[position % len(protectors)] if protectors else ids[0]
+                feature = features[feature_id]
+                for hazard, combinations in scenarios.items():
+                    for item in combinations:
+                        canonical = canonical_parameter_key(item["parameters"])
+                        scenario_id = result_scopes[(hazard, "damages_expected", canonical)]["scenario_id"]
+                        scenario = HazardScenario.objects.get(pk=scenario_id)
+                        baseline = DamagesExpected.objects.filter(feature_id=feature_id, scenario_id=scenario_id).first()
+                        if baseline is None:
+                            continue
+                        for name, level, fraction in ADAPTATIONS:
+                            kind, _ = kinds[(name, level)]
+                            key = (kind.pk, protector_id)
+                            intervention = interventions.get(key)
+                            if intervention is None:
+                                intervention = AdaptationIntervention.objects.create(
+                                    adaptation_kind=kind, protector_feature_id=protector_id,
+                                    cost_npv=round((baseline.damage_q50 or 0) * 0.08, 2),
+                                )
+                                interventions[key] = intervention
+                            intervention.protected_features.add(feature)
+                            result_rows.append(AdaptationCostBenefitResult(
+                                feature=feature, intervention=intervention, scenario=scenario,
+                                cost_npv=intervention.cost_npv,
+                            ))
+                            damage_rows.append(AdaptationDamage(
+                                feature=feature, intervention=intervention, scenario=scenario,
+                                **{field: None if getattr(baseline, field) is None else round(getattr(baseline, field) * (1 - fraction), 2)
+                                   for field in DAMAGE_QUANTILE_FIELDS},
+                            ))
+        created_results = AdaptationCostBenefitResult.objects.bulk_create(result_rows, batch_size=BATCH_SIZE)
+        created_damages = AdaptationDamage.objects.bulk_create(damage_rows, batch_size=BATCH_SIZE)
+        result_ids["adaptation_new_results"] = [row.pk for row in created_results if row.pk]
+        result_ids["adaptation_new_damages"] = [row.pk for row in created_damages if row.pk]
+        result_ids["adaptation_new_interventions"] = [row.pk for row in interventions.values()]
         self.report(result_ids)
 
     def generate_all(
@@ -607,6 +662,15 @@ class Command(BaseCommand):
             return
         with transaction.atomic():
             for key, ids in run.result_ids.items():
+                if key == "adaptation_new_results":
+                    AdaptationCostBenefitResult.objects.filter(pk__in=ids).delete()
+                    continue
+                if key == "adaptation_new_damages":
+                    AdaptationDamage.objects.filter(pk__in=ids).delete()
+                    continue
+                if key == "adaptation_new_interventions":
+                    AdaptationIntervention.objects.filter(pk__in=ids).delete()
+                    continue
                 if key == "damages_npv":  # Runs created before this result type was removed.
                     continue
                 if isinstance(ids, dict):

@@ -13,6 +13,9 @@ from rest_framework.test import APIClient
 from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS
 from map.management.commands.seed_synthetic_results import Command, RESULT_MODELS
 from map.models import (
+    AdaptationDamage,
+    AdaptationIntervention,
+    AdaptationCostBenefitResult,
     AdaptationCostBenefit,
     DamagesExpected,
     DamagesRp,
@@ -359,6 +362,22 @@ class SyntheticResultsTests(TestCase):
             "adaptation": 144,
         }
         for key, manifest in run.result_ids.items():
+            if key.startswith("adaptation_new_"):
+                expected_new = {
+                    "adaptation_new_results": expected["adaptation"],
+                    "adaptation_new_damages": expected["adaptation"],
+                }.get(key)
+                if expected_new is None:
+                    self.assertGreater(len(manifest), 0)
+                else:
+                    self.assertEqual(len(manifest), expected_new)
+                model = {
+                    "adaptation_new_results": AdaptationCostBenefitResult,
+                    "adaptation_new_damages": AdaptationDamage,
+                    "adaptation_new_interventions": AdaptationIntervention,
+                }[key]
+                self.assertEqual(model.objects.filter(pk__in=manifest).count(), len(manifest))
+                continue
             self.assertEqual(manifest["count"], expected[key])
             owned_ids = {
                 value

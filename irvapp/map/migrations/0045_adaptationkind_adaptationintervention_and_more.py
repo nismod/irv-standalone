@@ -16,7 +16,7 @@ class Migration(migrations.Migration):
             name='AdaptationKind',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('name', models.CharField(max_length=128, unique=True)),
+                ('name', models.CharField(max_length=128)),
                 ('standard_of_protection', models.FloatField(blank=True, null=True)),
                 ('damage_curve_scale_damage_fraction', models.FloatField(blank=True, null=True)),
                 ('damage_curve_shift_intensity', models.FloatField(blank=True, null=True)),
@@ -24,6 +24,9 @@ class Migration(migrations.Migration):
                 ('asset_types', models.ManyToManyField(blank=True, related_name='adaptation_kinds', to='map.featurelayer')),
                 ('hazards', models.ManyToManyField(blank=True, related_name='adaptation_kinds', to='map.hazard')),
             ],
+            options={
+                'constraints': [models.UniqueConstraint(fields=('name', 'standard_of_protection'), name='unique_adaptation_kind_protection')],
+            },
         ),
         migrations.CreateModel(
             name='AdaptationIntervention',
