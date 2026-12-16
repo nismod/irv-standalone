@@ -127,6 +127,52 @@ class AdaptationCostBenefit(models.Model):
         )]
 
 
+class AdaptationKind(models.Model):
+    """Reusable adaptation option and its applicability assumptions."""
+    name = models.CharField(max_length=128, unique=True)
+    standard_of_protection = models.FloatField(blank=True, null=True)
+    damage_curve_scale_damage_fraction = models.FloatField(blank=True, null=True)
+    damage_curve_shift_intensity = models.FloatField(blank=True, null=True)
+    return_period_truncate = models.FloatField(blank=True, null=True)
+    asset_types = models.ManyToManyField("FeatureLayer", blank=True, related_name="adaptation_kinds")
+    hazards = models.ManyToManyField(Hazard, blank=True, related_name="adaptation_kinds")
+
+
+class AdaptationKindCost(models.Model):
+    adaptation_kind = models.ForeignKey(AdaptationKind, models.CASCADE, related_name="costs")
+    amount = models.FloatField()
+    units = models.CharField(max_length=32)
+    recurrence_years = models.PositiveIntegerField(blank=True, null=True)
+    currency_year = models.PositiveSmallIntegerField(blank=True, null=True)
+
+
+class AdaptationIntervention(models.Model):
+    adaptation_kind = models.ForeignKey(AdaptationKind, models.PROTECT, related_name="interventions")
+    geometry = models.GeometryField(blank=True, null=True)
+    cost_npv = models.FloatField(blank=True, null=True)
+    protected_features = models.ManyToManyField(Feature, blank=True, related_name="adaptation_interventions")
+
+
+class AdaptationDamage(models.Model):
+    intervention = models.ForeignKey(AdaptationIntervention, models.CASCADE, related_name="damages")
+    feature = models.ForeignKey(Feature, models.CASCADE)
+    scenario = models.ForeignKey(HazardScenario, models.PROTECT)
+    rp = models.PositiveIntegerField(blank=True, null=True)
+    damage_q05 = models.FloatField(blank=True, null=True)
+    damage_q25 = models.FloatField(blank=True, null=True)
+    damage_q50 = models.FloatField(blank=True, null=True)
+    damage_q75 = models.FloatField(blank=True, null=True)
+    damage_q95 = models.FloatField(blank=True, null=True)
+
+
+class AdaptationCostBenefitResult(models.Model):
+    intervention = models.ForeignKey(AdaptationIntervention, models.CASCADE, related_name="cost_benefit_results")
+    feature = models.ForeignKey(Feature, models.CASCADE)
+    scenario = models.ForeignKey(HazardScenario, models.PROTECT)
+    cost_npv = models.FloatField(blank=True, null=True)
+    benefit_npv = models.FloatField(blank=True, null=True)
+
+
 class DamagesExpected(models.Model):
     pk = models.CompositePrimaryKey("scenario_id", "feature_id")
     id = models.BigIntegerField(
