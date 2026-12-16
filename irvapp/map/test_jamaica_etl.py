@@ -16,7 +16,7 @@ from django.test import TestCase, TransactionTestCase
 
 from map.damage_quantiles import DAMAGE_PERCENTILES, DAMAGE_QUANTILE_FIELDS
 from map.migration_test_utils import rewind_empty_damage_schema
-from map.models import AdaptationCostBenefit, DamagesExpected, DamagesRp, Feature, FeatureLayer, HazardScenario
+from map.models import DamagesExpected, DamagesRp, Feature, FeatureLayer, HazardScenario
 from map.test_hazard_scenario_migration import restore_schema_without_damage_fixtures
 
 ETL_SCRIPTS = Path(__file__).resolve().parents[2] / 'etl' / 'scripts'
@@ -145,44 +145,6 @@ class JamaicaETLTests(ParquetFixture, TestCase):
         with self.assertRaisesRegex(ValueError, 'different UID order'):
             list(yield_return_period_damages(other, damage, loss))
 
-    def test_adaptation_upsert_rejects_changed_protector(self):
-        from adaptation_to_db import parse_adaptation, yield_adaptation
-        from result_import import import_results
-        import pandas as pd
-        Feature.objects.create(id=11, string_id='p1', layer=self.feature.layer,
-                               properties={}, geom=Point(2, 3, srid=4326))
-        data = pd.DataFrame([{'uid': 10, 'adaptation_option': 'raise',
-                              'flood_depth_protection_level': 1.0, 'adapt_cost_npv': 3.0,
-                              'fluvial__rcp_4.5__avoided_EAD_mean': 9.0}])
-        rows = list(yield_adaptation(parse_adaptation(data)))
-        keys = ['parameter_set', 'feature', 'hazard', 'adaptation_name', 'adaptation_protection_level']
-        fields = ['protector_feature_id', 'adaptation_cost', 'avoided_ead_amin', 'avoided_ead_mean', 'avoided_ead_amax', 'avoided_eael_amin', 'avoided_eael_mean', 'avoided_eael_amax']
-        import_results(AdaptationCostBenefit, 'adaptation', keys, fields, rows)
-        self.assertEqual(AdaptationCostBenefit.objects.get().protector_feature_id, 10)
-        params, values = rows[0]
-        values = {**values, 'protector_feature_id': 11}
-        with self.assertRaisesRegex(ValueError, 'Conflicting protector'):
-            import_results(AdaptationCostBenefit, 'adaptation', keys, fields, [(params, values)])
-        self.assertEqual(AdaptationCostBenefit.objects.get().protector_feature_id, 10)
-
-    def test_coastal_adaptation_preserves_mapped_protector(self):
-        from coastal_adaptation_to_db import match_asset_to_protector, parse_adaptation, yield_adaptation
-        from result_import import import_results
-        import pandas as pd
-        Feature.objects.create(id=11, string_id='p1', layer=self.feature.layer,
-                               properties={}, geom=Point(2, 3, srid=4326))
-        mappings = pd.DataFrame({'flood_id': ['p1']}, index=['r1'])
-        protectors = pd.DataFrame({'uid': [11]}, index=['p1'])
-        self.assertEqual(list(match_asset_to_protector(['r1'], protectors, mappings)), [11])
-        data = pd.DataFrame([{'uid': 10, 'protector_feature_id': 11,
-                              'adaptation_option': 'protect', 'adapt_cost_npv': 3.0,
-                              'coastal__rcp_4.5__avoided_EAD_mean': 9.0}])
-        keys = ['parameter_set', 'feature', 'hazard', 'adaptation_name', 'adaptation_protection_level']
-        fields = ['protector_feature_id', 'adaptation_cost', 'avoided_ead_amin', 'avoided_ead_mean', 'avoided_ead_amax', 'avoided_eael_amin', 'avoided_eael_mean', 'avoided_eael_amax']
-        import_results(AdaptationCostBenefit, 'adaptation', keys, fields, yield_adaptation(parse_adaptation(data)))
-        result = AdaptationCostBenefit.objects.get()
-        self.assertEqual((result.protector_feature_id, result.hazard, result.adaptation_protection_level), (11, 'flooding', 100))
-
     def test_feature_reload_preserves_results_and_rolls_back_unsafe_removal(self):
         from networks_to_db import reload_features
         scenario = HazardScenario.for_values('fluvial', 'damages_expected', {'rcp': '4.5', 'epoch': 2050})
@@ -196,49 +158,6 @@ class JamaicaETLTests(ParquetFixture, TestCase):
             reload_features([other], ['roads'])
         self.assertFalse(Feature.objects.filter(pk=12).exists())
         self.assertEqual(Feature.objects.get(pk=10).string_id, 'updated')
-
-    def test_coastal_script_entrypoints_use_their_named_network_input(self):
-        import runpy
-        from types import SimpleNamespace
-        import pandas as pd
-
-        Feature.objects.create(id=11, string_id='p1', layer=self.feature.layer,
-                               properties={}, geom=Point(2, 3, srid=4326))
-        directory = Path(self.tmp.name)
-        regular = directory / 'regular.csv'
-        areal = directory / 'areal.csv'
-        pd.DataFrame([{'damage_ref': 'asset', 'asset_id_column': 'asset_id'}]).to_csv(regular, index=False)
-        pd.DataFrame([{'damage_ref': 'protection', 'asset_id_column': 'id'}]).to_csv(areal, index=False)
-        risk = directory / 'risk.csv'
-        pd.DataFrame([{'id': 'p1', 'adaptation_option': 'raise',
-                       'flood_depth_protection_level': 1.0, 'adapt_cost_npv': 3.0,
-                       'coastal__rcp_4.5__avoided_EAD_mean': 9.0}]).to_csv(risk, index=False)
-        uid = self.parquet('area_uid.parquet', {'id': ['p1'], 'uid': [11]})
-        output = directory / 'area.txt'
-        workflow = SimpleNamespace(
-            input=SimpleNamespace(avoided_risk=risk, uid=uid, network_layers=areal),
-            wildcards=SimpleNamespace(layer='protection'), output=output,
-            config={'network_layers': regular},
-        )
-        runpy.run_path(str(ETL_SCRIPTS / 'adaptation_to_db.py'), run_name='__main__', init_globals={'snakemake': workflow})
-        self.assertTrue(output.exists())
-        self.assertEqual(AdaptationCostBenefit.objects.get(feature_id=11).protector_feature_id, 11)
-
-        pd.DataFrame([{'asset_id': 'r1', 'adaptation_option': 'protect', 'adapt_cost_npv': 3.0,
-                       'coastal__rcp_4.5__avoided_EAD_mean': 9.0}]).to_csv(risk, index=False)
-        uid = self.parquet('asset_uid.parquet', {'asset_id': ['r1'], 'uid': [10]})
-        protector_uid = self.parquet('protector_uid.parquet', {'id': ['p1'], 'uid': [11]})
-        mappings = self.parquet('mappings.parquet', {'asset_id': ['r1'], 'flood_id': ['p1']})
-        output = directory / 'asset.txt'
-        workflow = SimpleNamespace(
-            input=SimpleNamespace(avoided_risk=risk, uid=uid, p_uid=protector_uid,
-                                  protector_dict=mappings, network_layers=regular),
-            wildcards=SimpleNamespace(layer='asset'), output=output,
-            config={'network_layers': areal},
-        )
-        runpy.run_path(str(ETL_SCRIPTS / 'coastal_adaptation_to_db.py'), run_name='__main__', init_globals={'snakemake': workflow})
-        self.assertTrue(output.exists())
-        self.assertEqual(AdaptationCostBenefit.objects.get(feature_id=10).protector_feature_id, 11)
 
     def test_feature_reload_rejects_layer_changes_and_out_of_scope_layers(self):
         from networks_to_db import reload_features

@@ -18,8 +18,17 @@ erDiagram
 
     HAZARD ||--o{ HAZARD_SCENARIO : hazard
     MODEL_PARAMETER_SET ||--o{ HAZARD_SCENARIO : parameter_set
-    FEATURE ||--o{ ADAPTATION_COST_BENEFIT : feature
-    MODEL_PARAMETER_SET ||--o{ ADAPTATION_COST_BENEFIT : parameter_set
+    ADAPTATION_KIND ||--o{ ADAPTATION_KIND_COST : costs
+    ADAPTATION_KIND ||--o{ ADAPTATION_INTERVENTION : interventions
+    ADAPTATION_KIND }o--o{ FEATURE_LAYER : asset_types
+    ADAPTATION_KIND }o--o{ HAZARD : hazards
+    ADAPTATION_INTERVENTION }o--o{ FEATURE : protected_features
+    ADAPTATION_INTERVENTION ||--o{ ADAPTATION_DAMAGE : damages
+    ADAPTATION_INTERVENTION ||--o{ ADAPTATION_COST_BENEFIT_RESULT : results
+    FEATURE ||--o{ ADAPTATION_DAMAGE : feature
+    FEATURE ||--o{ ADAPTATION_COST_BENEFIT_RESULT : feature
+    HAZARD_SCENARIO ||--o{ ADAPTATION_DAMAGE : scenario
+    HAZARD_SCENARIO ||--o{ ADAPTATION_COST_BENEFIT_RESULT : scenario
     FEATURE ||--o{ DAMAGES_EXPECTED : feature
     HAZARD_SCENARIO ||--o{ DAMAGES_EXPECTED : scenario
     FEATURE ||--o{ DAMAGES_RP : feature
@@ -105,14 +114,47 @@ erDiagram
         string hazard_id FK
         bigint parameter_set_id FK
     }
-    ADAPTATION_COST_BENEFIT {
-        bigint id
-        bigint parameter_set_id PK
-        bigint feature_id PK
-        string hazard PK
-        string adaptation_name PK
-        float adaptation_protection_level PK
-        float adaptation_cost
+    ADAPTATION_KIND {
+        bigint id PK
+        string name
+        float standard_of_protection
+        float damage_curve_scale_damage_fraction
+        float damage_curve_shift_intensity
+        float return_period_truncate
+    }
+    ADAPTATION_KIND_COST {
+        bigint id PK
+        bigint adaptation_kind_id FK
+        float amount
+        string units
+        int recurrence_years
+        int currency_year
+    }
+    ADAPTATION_INTERVENTION {
+        bigint id PK
+        bigint adaptation_kind_id FK
+        geometry geometry
+        float cost_npv
+    }
+    ADAPTATION_DAMAGE {
+        bigint id PK
+        bigint intervention_id FK
+        bigint feature_id FK
+        bigint scenario_id FK
+        int rp
+        float damage_q05
+        float damage_q25
+        float damage_q50
+        float damage_q75
+        float damage_q95
+    }
+    ADAPTATION_COST_BENEFIT_RESULT {
+        bigint id PK
+        bigint intervention_id FK
+        bigint feature_id FK
+        bigint scenario_id FK
+        float cost_npv
+        float benefit_npv
     }
     DAMAGES_EXPECTED {
         bigint id
@@ -184,3 +226,5 @@ erDiagram
 Layer identities are shared IDs with one-to-one subtype rows. The database constrains `identity_kind` to the corresponding subtype. A hazard or exposure can link to either subtype. Feature layer styles retain their original ID until a matching feature layer is available, and linked IDs must match.
 
 Result tables use composite primary keys and have unique sequence-backed `id` values. `HazardScenario` is unique by `(hazard_id, parameter_set_id)`. `ModelParameterSet` stores parameters as a JSONB object and is unique by `(model_type, canonical_key)`. `MarkdownBlock` is unique by `(page_id, slot)`. `SyntheticDataRun` stores result and parameter-set IDs in JSON.
+
+The legacy `AdaptationCostBenefit` table is removed by migration 0046; its rows are discarded. Adaptation kinds, interventions, protected-feature links, post-intervention damages and cost-benefit results are the active schema. The legacy adaptation ETL entry points still target the removed model and cannot load data until they are updated.

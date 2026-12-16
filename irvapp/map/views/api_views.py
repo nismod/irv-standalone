@@ -3,7 +3,7 @@ from typing import cast
 
 from django.core.exceptions import FieldError
 from django.contrib.gis.db.models.functions import AsWKT, Envelope
-from django.db.models import ExpressionWrapper, F, FloatField, Q, Value
+from django.db.models import ExpressionWrapper, F, FloatField, Q, Value, OuterRef, Subquery
 from drf_spectacular.utils import (
     OpenApiParameter,
     OpenApiResponse,
@@ -28,7 +28,8 @@ from map.serializers import (
 )
 from map.models import (
     Feature,
-    AdaptationCostBenefit,
+    AdaptationCostBenefitResult,
+    AdaptationDamage,
     DamagesExpected,
     HazardScenario,
 )
@@ -52,6 +53,29 @@ def expected_damage_filter(dimensions, restricted_hazards):
         **parameter_filter("damages_expected", dimensions["parameters"]),
     ).exclude(hazard_id__in=restricted_hazards)
     return Q(scenario_id__in=list(scenarios.values_list("id", flat=True)))
+
+
+def adaptation_result_query(dimensions, restricted_hazards):
+    """New adaptation result rows with baseline minus protected expected damage."""
+    rows = AdaptationCostBenefitResult.objects.filter(
+        scenario__hazard_id=dimensions["hazard"],
+        scenario__parameter_set__model_type="damages_expected",
+        scenario__parameter_set__canonical_key=canonical_parameter_key(dimensions["parameters"]),
+        intervention__adaptation_kind__name=dimensions["adaptation_name"],
+        intervention__adaptation_kind__standard_of_protection=dimensions["adaptation_protection_level"],
+    ).exclude(scenario__hazard_id__in=restricted_hazards)
+    protected = AdaptationDamage.objects.filter(
+        intervention_id=OuterRef("intervention_id"), feature_id=OuterRef("feature_id"),
+        scenario_id=OuterRef("scenario_id"), rp__isnull=True,
+    ).values("damage_q50")[:1]
+    baseline = DamagesExpected.objects.filter(
+        feature_id=OuterRef("feature_id"), scenario_id=OuterRef("scenario_id"),
+    ).values("damage_q50")[:1]
+    return rows.annotate(
+        _protected_damage=Subquery(protected), _baseline_damage=Subquery(baseline),
+    ).annotate(
+        avoided_damage=ExpressionWrapper(F("_baseline_damage") - F("_protected_damage"), output_field=FloatField()),
+    )
 
 
 class SortedFeaturesView(FieldGroupQueryParsingMixin, APIView):
@@ -235,17 +259,9 @@ class SortedFeaturesView(FieldGroupQueryParsingMixin, APIView):
                 if field in DAMAGE_QUANTILE_FIELDS:
                     query = query.filter(value__isnull=False)
             elif field_group == "adaptation":
-                query = AdaptationCostBenefit.objects.filter(
+                query = adaptation_result_query(dimensions, restricted_hazards).filter(
                     **base_filters,
-                    hazard=dimensions["hazard"],
-                    **parameter_filter(
-                        "adaptation", dimensions["parameters"]
-                    ),
-                    adaptation_name=dimensions["adaptation_name"],
-                    adaptation_protection_level=dimensions[
-                        "adaptation_protection_level"
-                    ],
-                ).exclude(hazard__in=restricted_hazards).annotate(
+                ).annotate(
                     bbox_wkt=AsWKT(Envelope("feature__geom")),
                 )
 
@@ -255,16 +271,13 @@ class SortedFeaturesView(FieldGroupQueryParsingMixin, APIView):
                         eael_days = field_params["eael_days"]
                     query = query.annotate(
                         value=ExpressionWrapper(
-                            (
-                                F("avoided_ead_mean")
-                                + F("avoided_eael_mean") * Value(eael_days)
-                            )
-                            / F("adaptation_cost"),
+                            F("avoided_damage") / F("cost_npv"),
                             output_field=FloatField(),
                         )
                     )
                 else:
-                    query = query.annotate(value=F(field))
+                    values = {"adaptation_cost": "cost_npv", "avoided_ead_mean": "avoided_damage", "benefit_npv": "benefit_npv"}
+                    query = query.annotate(value=F(values.get(field, field)))
             else:
                 return Response(
                     {"field_group": ["Invalid field group."]},
@@ -327,32 +340,39 @@ class ProtectedFeaturesView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        query = AdaptationCostBenefit.objects.filter(
-            protector_feature_id=protector_id,
+        query = AdaptationCostBenefitResult.objects.filter(
+            intervention__protector_feature_id=protector_id,
             feature__layer__in=accessible_feature_layers(request.user),
-            hazard__isnull=False,
-            **parameter_filter("adaptation", parameter_validation),
-        ).exclude(hazard__in=inaccessible_hazard_ids(request.user)).select_related(
-            "feature__layer"
-        ).prefetch_related(
-            "parameter_set"
-        ).order_by("feature_id", "adaptation_name", "hazard")
+            scenario__parameter_set__model_type="damages_expected",
+            scenario__parameter_set__canonical_key=canonical_parameter_key(parameter_validation),
+        ).exclude(scenario__hazard_id__in=inaccessible_hazard_ids(request.user)).select_related(
+            "feature__layer", "intervention__adaptation_kind", "scenario__parameter_set", "scenario",
+        ).order_by("feature_id", "intervention__adaptation_kind__name", "scenario__hazard_id")
+        protected_damage = AdaptationDamage.objects.filter(
+            intervention_id=OuterRef("intervention_id"), feature_id=OuterRef("feature_id"),
+            scenario_id=OuterRef("scenario_id"), rp__isnull=True,
+        ).values("damage_q50")[:1]
+        baseline_damage = DamagesExpected.objects.filter(
+            feature_id=OuterRef("feature_id"), scenario_id=OuterRef("scenario_id"),
+        ).values("damage_q50")[:1]
+        query = query.annotate(
+            _protected_damage=Subquery(protected_damage), _baseline_damage=Subquery(baseline_damage),
+        ).annotate(
+            avoided_damage=ExpressionWrapper(F("_baseline_damage") - F("_protected_damage"), output_field=FloatField()),
+        )
 
-        rows = [
-            {
-                "id": row.feature_id,
-                "string_id": row.feature.string_id,
-                "layer": row.feature.layer.layer_name,
-                "adaptation_name": row.adaptation_name,
-                "adaptation_protection_level": row.adaptation_protection_level,
-                "adaptation_cost": row.adaptation_cost,
-                "avoided_ead_mean": row.avoided_ead_mean,
-                "avoided_eael_mean": row.avoided_eael_mean,
-                "hazard": row.hazard,
-                "parameters": row.parameter_set.parameters,
-            }
-            for row in query
-        ]
+        rows = [{
+            "id": row.feature_id,
+            "string_id": row.feature.string_id,
+            "layer": row.feature.layer.layer_name,
+            "adaptation_name": row.intervention.adaptation_kind.name,
+            "adaptation_protection_level": row.intervention.adaptation_kind.standard_of_protection,
+            "adaptation_cost": row.cost_npv,
+            "avoided_ead_mean": row.avoided_damage,
+            "avoided_eael_mean": 0,
+            "hazard": row.scenario.hazard_id,
+            "parameters": row.scenario.parameter_set.parameters,
+        } for row in query]
         serializer = self.serializer_class(rows, many=True)
         return Response(serializer.data)
 
@@ -504,28 +524,16 @@ class AttributeLookupView(FieldGroupQueryParsingMixin, APIView):
             lookup = dict(query.values_list("feature_id", field))
 
         elif field_group == "adaptation":
-            query = AdaptationCostBenefit.objects.filter(
+            query = adaptation_result_query(dimensions, restricted_hazards).filter(
                 feature_id__in=base_feature_ids,
-                hazard=dimensions["hazard"],
-                **parameter_filter(
-                    "adaptation", dimensions["parameters"]
-                ),
-                adaptation_name=dimensions["adaptation_name"],
-                adaptation_protection_level=dimensions[
-                    "adaptation_protection_level"
-                ],
-            ).exclude(hazard__in=restricted_hazards)
+            )
 
             if field == "cost_benefit_ratio":
                 eael_days = 1
                 if field_params is not None:
                     eael_days = field_params["eael_days"]
                 ratio = ExpressionWrapper(
-                    (
-                        F("avoided_ead_mean")
-                        + F("avoided_eael_mean") * Value(eael_days)
-                    )
-                    / F("adaptation_cost"),
+                    F("avoided_damage") / F("cost_npv"),
                     output_field=FloatField(),
                 )
                 value_rows = query.annotate(value=ratio).values_list(
@@ -534,7 +542,8 @@ class AttributeLookupView(FieldGroupQueryParsingMixin, APIView):
                 lookup = dict(value_rows)
             else:
                 try:
-                    lookup = dict(query.values_list("feature_id", field))
+                    values = {"adaptation_cost": "cost_npv", "avoided_ead_mean": "avoided_damage", "benefit_npv": "benefit_npv"}
+                    lookup = dict(query.values_list("feature_id", values.get(field, field)))
                 except FieldError:
                     return Response(
                         {"field": ["Invalid field for adaptation."]},

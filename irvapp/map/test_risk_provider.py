@@ -31,7 +31,7 @@ class RiskProviderRoutingTests(SimpleTestCase):
         routes = {
             "/features": "feature_viewset",
             "/features/1": "feature_viewset",
-            "/adaptation-cost-benefits": "adaptation_viewset",
+            "/adaptation-results": "adaptation_viewset",
             "/damages-expected": "expected_damages_viewset",
             "/damages-rp": "return_period_damages_viewset",
             "/model-scenarios/damages_expected": "scenarios_view",

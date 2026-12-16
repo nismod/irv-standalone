@@ -1,13 +1,17 @@
 import { Box } from '@mui/system';
 import { IconButton, Typography } from '@mui/material';
 
-import { AdaptationCostBenefit } from '@nismod/irv-lib/api-client';
+import { AdaptationResult } from '@nismod/irv-lib/api-client';
 import { AdaptationTable } from './AdaptationTable';
 import Download from '@mui/icons-material/Download';
 import { downloadFile, unique } from '@nismod/irv-lib/helpers';
 import { Fragment, useMemo } from 'react';
 
-function makeAdaptationCsv(options: AdaptationCostBenefit[]) {
+type AdaptationOption = Omit<AdaptationResult, 'parameters'> & {
+  parameters: Record<string, unknown>;
+};
+
+function makeAdaptationCsv(options: AdaptationOption[]) {
   const parameterNames = unique(options.flatMap((option) => Object.keys(option.parameters)));
   const header =
     [
@@ -15,13 +19,8 @@ function makeAdaptationCsv(options: AdaptationCostBenefit[]) {
       'hazard',
       ...parameterNames,
       'adaptation_protection_level',
-      'adaptation_cost',
-      'avoided_ead_amin',
-      'avoided_ead_mean',
-      'avoided_ead_amax',
-      'avoided_eael_amin',
-      'avoided_eael_mean',
-      'avoided_eael_amax',
+      'cost_npv',
+      'benefit_npv',
     ].join(',') + '\n';
 
   return (
@@ -33,13 +32,8 @@ function makeAdaptationCsv(options: AdaptationCostBenefit[]) {
           d.hazard,
           ...parameterNames.map((name) => d.parameters[name]),
           d.adaptation_protection_level,
-          d.adaptation_cost,
-          d.avoided_ead_amin,
-          d.avoided_ead_mean,
-          d.avoided_ead_amax,
-          d.avoided_eael_amin,
-          d.avoided_eael_mean,
-          d.avoided_eael_amax,
+          d.cost_npv,
+          d.benefit_npv,
         ].join(','),
       )
       .join('\n')
@@ -47,26 +41,11 @@ function makeAdaptationCsv(options: AdaptationCostBenefit[]) {
 }
 
 export const AdaptationSection = ({ fd }) => {
-  const options: AdaptationCostBenefit[] = useMemo(() => {
-    // TODO: remove factor when data is updated
-    const HORRIBLE_HACK_FACTOR = 1 / 15;
-    return (
-      fd?.adaptation.map((d: AdaptationCostBenefit) => {
-        return {
-          adaptation_name: d.adaptation_name,
-          hazard: d.hazard,
-          parameters: d.parameters,
-          adaptation_protection_level: d.adaptation_protection_level,
-          adaptation_cost: d.adaptation_cost,
-          avoided_ead_amin: d.avoided_ead_amin,
-          avoided_ead_mean: d.avoided_ead_mean,
-          avoided_ead_amax: d.avoided_ead_amax,
-          avoided_eael_amin: d.avoided_eael_amin * HORRIBLE_HACK_FACTOR,
-          avoided_eael_mean: d.avoided_eael_mean * HORRIBLE_HACK_FACTOR,
-          avoided_eael_amax: d.avoided_eael_amax * HORRIBLE_HACK_FACTOR,
-        };
-      }) ?? []
-    );
+  const options: AdaptationOption[] = useMemo(() => {
+    return (fd?.adaptation.map((d: AdaptationResult) => ({
+      ...d,
+      parameters: d.parameters as Record<string, unknown>,
+    })) ?? []);
   }, [fd]);
   const option_names = useMemo(
     () => unique(options.map((d) => d.adaptation_name)),

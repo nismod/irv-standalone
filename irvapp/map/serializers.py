@@ -3,7 +3,7 @@ from rest_framework import serializers
 
 from .permissions import inaccessible_raster_databases, raster_source_accessible, user_has_dataset_access
 from .models import (
-    AdaptationCostBenefit,
+    AdaptationCostBenefitResult,
     DamagesExpected,
     DamagesRp,
     Dataset,
@@ -18,17 +18,18 @@ class ModelParametersField(serializers.DictField):
     child = serializers.JSONField(allow_null=True)
 
 
-class AdaptationCostBenefitSerializer(serializers.ModelSerializer):
-    id = serializers.IntegerField(read_only=True)
-    parameters = serializers.SerializerMethodField()
-
-    @extend_schema_field(ModelParametersField())
-    def get_parameters(self, instance):
-        return instance.parameter_set.parameters
+class AdaptationResultSerializer(serializers.ModelSerializer):
+    adaptation_name = serializers.CharField(source="intervention.adaptation_kind.name", read_only=True)
+    adaptation_protection_level = serializers.FloatField(
+        source="intervention.adaptation_kind.standard_of_protection", read_only=True
+    )
+    hazard = serializers.CharField(source="scenario.hazard_id", read_only=True)
+    parameters = serializers.JSONField(source="scenario.parameter_set.parameters", read_only=True)
 
     class Meta:
-        model = AdaptationCostBenefit
-        exclude = ["parameter_set", "pk"]
+        model = AdaptationCostBenefitResult
+        fields = ["id", "feature", "intervention", "scenario", "hazard", "parameters",
+                  "adaptation_name", "adaptation_protection_level", "cost_npv", "benefit_npv"]
 
 
 class DamageResultSerializer(serializers.ModelSerializer):
@@ -146,8 +147,8 @@ class NetworkLayerStyleSerializer(serializers.ModelSerializer):
 
 class FeatureDetailSerializer(serializers.ModelSerializer):
     # Explicitly map to Django's default reverse FK managers.
-    adaptation = AdaptationCostBenefitSerializer(
-        source='adaptationcostbenefit_set',
+    adaptation = AdaptationResultSerializer(
+        source='adaptationcostbenefitresult_set',
         many=True,
         read_only=True,
     )

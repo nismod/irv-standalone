@@ -9,7 +9,8 @@ from rest_framework.test import APIClient
 
 from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS
 from map.models import (
-    AdaptationCostBenefit, DamagesExpected, DamagesRp, Dataset, Feature,
+    AdaptationKind, AdaptationIntervention, AdaptationCostBenefitResult,
+    DamagesExpected, DamagesRp, Dataset, Feature,
     FeatureLayer, Hazard, HazardScenario, LayerIdentity, ModelParameterSet, RasterLayer,
 )
 from raster.models import RasterTileSource
@@ -46,10 +47,10 @@ class FeatureAPIAccessTests(TestCase):
                 feature=feature, rp=100,
                 scenario=HazardScenario.for_values("flood", "damages_rp", params),
             )
-            self.adaptations[name] = AdaptationCostBenefit.objects.create(
-                feature=feature, hazard="flood", adaptation_name="wall", adaptation_protection_level=1,
-                protector_feature_id=123, adaptation_cost=5,
-                parameter_set=ModelParameterSet.for_values("adaptation", params),
+            kind, _ = AdaptationKind.objects.get_or_create(name="wall", defaults={"standard_of_protection": 1})
+            intervention = AdaptationIntervention.objects.create(adaptation_kind=kind, protector_feature=feature)
+            self.adaptations[name] = AdaptationCostBenefitResult.objects.create(
+                feature=feature, scenario=self.damages[name].scenario, intervention=intervention, cost_npv=5,
             )
         self.client = APIClient()
         self.client.force_authenticate(self.user)
@@ -57,7 +58,7 @@ class FeatureAPIAccessTests(TestCase):
     def test_feature_and_result_lists_and_details_are_filtered(self):
         for endpoint, objects in (
             ("features", self.features), ("damages-expected", self.damages),
-            ("damages-rp", self.rp), ("adaptation-cost-benefits", self.adaptations),
+            ("damages-rp", self.rp), ("adaptation-results", self.adaptations),
         ):
             with self.subTest(endpoint=endpoint):
                 response = self.client.get(f"/map/{endpoint}")
@@ -86,7 +87,7 @@ class FeatureAPIAccessTests(TestCase):
         self.assertIsNone(lookup.json()[str(self.features['restricted'].id)])
         response = self.client.get("/map/features/123/protected-by", {"parameters": json.dumps(params)})
         self.assertEqual(response.json(), [])
-        self.assertEqual(self.client.get("/map/model-scenarios/adaptation", {"protector_id": 123}).json()[0]["parameters"], {"scenario": "allowed"})
+        self.assertEqual(self.client.get("/map/model-scenarios/adaptation", {"protector_id": self.features["allowed"].id}).json()[0]["parameters"], {"scenario": "allowed"})
 
     def test_result_list_fetches_shared_parameter_sets_in_one_query(self):
         feature = Feature.objects.create(
@@ -165,15 +166,15 @@ class FeatureAPIAccessTests(TestCase):
             feature=self.features['allowed'], **dict.fromkeys(DAMAGE_QUANTILE_FIELDS, 7),
             scenario=HazardScenario.for_values('coastal', 'damages_expected', params),
         )
-        adaptation = AdaptationCostBenefit.objects.create(
-            feature=self.features['allowed'], hazard='coastal', protector_feature_id=123,
-            adaptation_name='wall', adaptation_protection_level=1,
-            parameter_set=ModelParameterSet.for_values('adaptation', params),
+        kind, _ = AdaptationKind.objects.get_or_create(name="wall", defaults={"standard_of_protection": 1})
+        intervention = AdaptationIntervention.objects.create(adaptation_kind=kind, protector_feature=self.features['allowed'])
+        adaptation = AdaptationCostBenefitResult.objects.create(
+            feature=self.features['allowed'], scenario=result.scenario, intervention=intervention,
         )
         dimensions = {'hazard': 'coastal', 'parameters': params}
         query = {'layer': 'allowed', 'field': 'damage_q50', 'dimensions': json.dumps(dimensions)}
         self.assertEqual(self.client.get(f'/map/damages-expected/{result.id}').status_code, 404)
-        self.assertEqual(self.client.get(f'/map/adaptation-cost-benefits/{adaptation.id}').status_code, 404)
+        self.assertEqual(self.client.get(f'/map/adaptation-results/{adaptation.id}').status_code, 404)
         self.assertNotIn('coastal', [row['hazard'] for row in self.client.get('/map/model-scenarios/damages_expected').json()])
         self.assertEqual(self.client.get('/map/model-scenarios/adaptation', {'protector_id': 123, 'hazard': 'coastal'}).json(), [])
         self.assertEqual(self.client.get('/map/features/123/protected-by', {'parameters': json.dumps(params)}).json(), [])
@@ -183,4 +184,4 @@ class FeatureAPIAccessTests(TestCase):
         self.assertIsNone(response.json()[str(self.features['allowed'].id)])
         self.user.groups.add(group)
         self.assertEqual(self.client.get(f'/map/damages-expected/{result.id}').status_code, 200)
-        self.assertEqual(self.client.get(f'/map/adaptation-cost-benefits/{adaptation.id}').status_code, 200)
+        self.assertEqual(self.client.get(f'/map/adaptation-results/{adaptation.id}').status_code, 200)

@@ -1,6 +1,6 @@
 from .viewsets import (
     FeatureViewset,
-    AdaptationCostBenefitViewset,
+    AdaptationResultViewset,
     DamagesExpectedViewset,
     DamagesRpViewset,
     DatasetViewset,
@@ -20,7 +20,7 @@ from .mixins import FieldGroupQueryParsingMixin
 
 __all__ = [
     "FeatureViewset",
-    "AdaptationCostBenefitViewset",
+    "AdaptationResultViewset",
     "DamagesExpectedViewset",
     "DamagesRpViewset",
     "SortedFeaturesView",
