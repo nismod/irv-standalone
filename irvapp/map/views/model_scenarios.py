@@ -181,6 +181,7 @@ class ModelScenariosView(APIView):
         restricted = inaccessible_hazard_ids(request.user)
         rows = AdaptationCostBenefitResult.objects.filter(
             feature__layer__in=accessible_feature_layers(request.user),
+            scenario__parameter_set__model_type="damages_expected",
         ).exclude(scenario__hazard_id__in={*restricted, "all"})
         if hazard is not None:
             rows = rows.filter(scenario__hazard_id=hazard)

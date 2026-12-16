@@ -368,6 +368,12 @@ class Command(BaseCommand):
                 )
                 with connection.cursor() as cursor:
                     cursor.execute("TRUNCATE TABLE " + tables)
+                owned_interventions = [
+                    intervention_id
+                    for run in SyntheticDataRun.objects.only("result_ids")
+                    for intervention_id in run.result_ids.get("adaptation_new_interventions", [])
+                ]
+                AdaptationIntervention.objects.filter(pk__in=owned_interventions).delete()
                 SyntheticDataRun.objects.all().delete()
             if options["all_features"]:
                 # check_constraints() above restores deferred mode. Switch
@@ -527,6 +533,7 @@ class Command(BaseCommand):
                             result_rows.append(AdaptationCostBenefitResult(
                                 feature=feature, intervention=intervention, scenario=scenario,
                                 cost_npv=intervention.cost_npv,
+                                benefit_npv=round((baseline.damage_q50 or 0) * fraction, 2),
                             ))
                             damage_rows.append(AdaptationDamage(
                                 feature=feature, intervention=intervention, scenario=scenario,

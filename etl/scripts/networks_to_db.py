@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path("scripts").resolve()))
 import django_runtime  # noqa: F401
 from django.contrib.gis.geos import GEOSGeometry
 from django.db import transaction
-from map.models import AdaptationCostBenefitResult, AdaptationIntervention, DamagesExpected, DamagesRp, Feature
+from map.models import AdaptationCostBenefitResult, AdaptationDamage, AdaptationIntervention, DamagesExpected, DamagesRp, Feature
 
 
 def yield_features(layer, network_tilelayer, analysis_data_dir):
@@ -151,6 +151,7 @@ def reload_features(features, tilelayers):
         if (DamagesExpected.objects.filter(feature_id__in=removed_ids).exists()
                 or DamagesRp.objects.filter(feature_id__in=removed_ids).exists()
                 or AdaptationCostBenefitResult.objects.filter(feature_id__in=removed_ids).exists()
+                or AdaptationDamage.objects.filter(feature_id__in=removed_ids).exists()
                 or AdaptationIntervention.objects.filter(protector_feature_id__in=removed_ids).exists()
                 or AdaptationIntervention.objects.filter(protected_features__id__in=removed_ids).exists()):
             raise ValueError("Cannot remove features referenced by results or as protectors")

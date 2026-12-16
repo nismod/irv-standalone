@@ -18,8 +18,6 @@ erDiagram
 
     HAZARD ||--o{ HAZARD_SCENARIO : hazard
     MODEL_PARAMETER_SET ||--o{ HAZARD_SCENARIO : parameter_set
-    FEATURE ||--o{ ADAPTATION_COST_BENEFIT : feature
-    MODEL_PARAMETER_SET ||--o{ ADAPTATION_COST_BENEFIT : parameter_set
     ADAPTATION_KIND ||--o{ ADAPTATION_KIND_COST : costs
     ADAPTATION_KIND ||--o{ ADAPTATION_INTERVENTION : interventions
     ADAPTATION_KIND }o--o{ FEATURE_LAYER : asset_types
@@ -115,15 +113,6 @@ erDiagram
         bigint id PK
         string hazard_id FK
         bigint parameter_set_id FK
-    }
-    ADAPTATION_COST_BENEFIT {
-        bigint id
-        bigint parameter_set_id PK
-        bigint feature_id PK
-        string hazard PK
-        string adaptation_name PK
-        float adaptation_protection_level PK
-        float adaptation_cost
     }
     ADAPTATION_KIND {
         bigint id PK
@@ -238,4 +227,4 @@ Layer identities are shared IDs with one-to-one subtype rows. The database const
 
 Result tables use composite primary keys and have unique sequence-backed `id` values. `HazardScenario` is unique by `(hazard_id, parameter_set_id)`. `ModelParameterSet` stores parameters as a JSONB object and is unique by `(model_type, canonical_key)`. `MarkdownBlock` is unique by `(page_id, slot)`. `SyntheticDataRun` stores result and parameter-set IDs in JSON.
 
-Adaptation models are a draft addition. Existing `AdaptationCostBenefit` data and consumers remain in place; currency, cost-year defaults, and cross-epoch benefit aggregation still require design decisions.
+The legacy `AdaptationCostBenefit` table is removed by migration 0046; its rows are discarded. Adaptation kinds, interventions, protected-feature links, post-intervention damages and cost-benefit results are the active schema. The legacy adaptation ETL entry points still target the removed model and cannot load data until they are updated.

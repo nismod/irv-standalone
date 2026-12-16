@@ -140,6 +140,11 @@ class AdaptationDamage(models.Model):
                 fields=["intervention", "feature", "scenario", "rp"],
                 name="adapt_damage_unique_scenario_rp",
             ),
+            models.UniqueConstraint(
+                fields=["intervention", "feature", "scenario"],
+                condition=models.Q(rp__isnull=True),
+                name="adapt_damage_unique_expected",
+            ),
             damage_quantiles_constraint("adaptation_damage"),
         ]
 
