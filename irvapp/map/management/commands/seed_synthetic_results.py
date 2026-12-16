@@ -469,6 +469,22 @@ class Command(BaseCommand):
     def generate_adaptation_model(self, samples, scenarios, protectors, result_scopes, seed, result_ids, all_features=False):
         """Create synthetic options, interventions, protection links and damages."""
         result_rows, damage_rows, interventions = [], [], {}
+        result_row_ids, damage_row_ids = [], []
+
+        def flush_adaptation_batch():
+            if result_rows:
+                created = AdaptationCostBenefitResult.objects.bulk_create(
+                    result_rows, batch_size=BATCH_SIZE,
+                )
+                result_row_ids.extend(row.pk for row in created if row.pk)
+                result_rows.clear()
+            if damage_rows:
+                created = AdaptationDamage.objects.bulk_create(
+                    damage_rows, batch_size=BATCH_SIZE,
+                )
+                damage_row_ids.extend(row.pk for row in created if row.pk)
+                damage_rows.clear()
+
         feature_ids = [feature_id for ids in samples.values() for feature_id in ids]
         features = {row.pk: row for row in Feature.objects.filter(pk__in=feature_ids)}
         kinds = {}
@@ -479,6 +495,8 @@ class Command(BaseCommand):
             )
             kinds[(name, level)] = (kind, fraction)
         for layer, ids in samples.items():
+            self.stdout.write(f"  Generating adaptations for {layer}: 0/{len(ids)} features")
+            self.stdout.flush()
             for position, feature_id in enumerate(ids):
                 if protectors:
                     protector_id = protectors[position % len(protectors)]
@@ -515,10 +533,15 @@ class Command(BaseCommand):
                                 **{field: None if getattr(baseline, field) is None else round(getattr(baseline, field) * (1 - fraction), 2)
                                    for field in DAMAGE_QUANTILE_FIELDS},
                             ))
-        created_results = AdaptationCostBenefitResult.objects.bulk_create(result_rows, batch_size=BATCH_SIZE)
-        created_damages = AdaptationDamage.objects.bulk_create(damage_rows, batch_size=BATCH_SIZE)
-        result_ids["adaptation_new_results"] = [row.pk for row in created_results if row.pk]
-        result_ids["adaptation_new_damages"] = [row.pk for row in created_damages if row.pk]
+                            if len(result_rows) >= BATCH_SIZE:
+                                flush_adaptation_batch()
+                completed = position + 1
+                if completed % 1000 == 0 or completed == len(ids):
+                    self.stdout.write(f"  Generated adaptations for {layer}: {completed:,}/{len(ids):,} features")
+                    self.stdout.flush()
+        flush_adaptation_batch()
+        result_ids["adaptation_new_results"] = result_row_ids
+        result_ids["adaptation_new_damages"] = damage_row_ids
         result_ids["adaptation_new_interventions"] = [row.pk for row in interventions.values()]
         self.report(result_ids)
 
