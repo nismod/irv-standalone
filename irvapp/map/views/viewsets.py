@@ -21,7 +21,7 @@ from map.serializers import (
 )
 from map.models import (
     Feature,
-    AdaptationCostBenefitResult,
+    AdaptationCostBenefit,
     DamagesExpected,
     DamagesRp,
     Dataset,
@@ -42,7 +42,7 @@ class FeatureViewset(viewsets.ReadOnlyModelViewSet):
         if self.action == "retrieve":
             restricted = inaccessible_hazard_ids(self.request.user)
             return queryset.prefetch_related(
-                Prefetch("adaptationcostbenefitresult_set", queryset=AdaptationCostBenefitResult.objects.exclude(
+                Prefetch("adaptation_results", queryset=AdaptationCostBenefit.objects.exclude(
                     scenario__hazard_id__in=restricted,
                 ).select_related("intervention__adaptation_kind", "scenario__parameter_set", "scenario")),
                 Prefetch("damagesexpected_set", queryset=DamagesExpected.objects.exclude(
@@ -61,7 +61,7 @@ class FeatureViewset(viewsets.ReadOnlyModelViewSet):
 
 
 class AdaptationResultViewset(viewsets.ReadOnlyModelViewSet):
-    queryset = AdaptationCostBenefitResult.objects.all()
+    queryset = AdaptationCostBenefit.objects.all()
     serializer_class = AdaptationResultSerializer
     permission_classes = [IsAuthenticated]
 

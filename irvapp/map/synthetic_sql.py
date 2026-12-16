@@ -7,7 +7,7 @@ from django.db import connection
 from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS, SYNTHETIC_QUANTILE_FACTORS
 
 
-def insert_fixtures(model, model_type, features, scenarios, seed, adaptations):
+def insert_fixtures(model, model_type, features, scenarios, seed):
     """Insert a feature batch and return exact, compact ownership intervals.
 
     Consecutive returned IDs are grouped in SQL, so even a large run does not
@@ -18,27 +18,17 @@ def insert_fixtures(model, model_type, features, scenarios, seed, adaptations):
     dimensions = {
         "damages_expected": [],
         "damages_rp": ["rp"],
-        "adaptation": [
-            "adaptation_name",
-            "adaptation_protection_level",
-            "protector_feature_id",
-            "adaptation_cost",
-        ],
     }[model_type]
     means = {
         "damages_expected": ["eael"],
         "damages_rp": ["loss"],
-        "adaptation": ["avoided_ead", "avoided_eael"],
     }[model_type]
     key_columns = ["scenario_id", "feature_id"]
-    if model_type == "adaptation":
-        key_columns = ["parameter_set_id", "feature_id", "hazard"]
     columns = [*key_columns, *dimensions]
     expressions = list(columns)
-    if model_type != "adaptation":
-        damage = "ead" if model_type == "damages_expected" else "damage"
-        columns.extend(DAMAGE_QUANTILE_FIELDS)
-        expressions.extend(f"round(({damage} * {factor})::numeric, 2)" for factor in SYNTHETIC_QUANTILE_FACTORS)
+    damage = "ead" if model_type == "damages_expected" else "damage"
+    columns.extend(DAMAGE_QUANTILE_FIELDS)
+    expressions.extend(f"round(({damage} * {factor})::numeric, 2)" for factor in SYNTHETIC_QUANTILE_FACTORS)
     for name in means:
         columns.extend([name + "_amin", name + "_mean", name + "_amax"])
         expressions.extend(
@@ -65,17 +55,6 @@ def insert_fixtures(model, model_type, features, scenarios, seed, adaptations):
                     END AS damage
                 FROM metrics CROSS JOIN LATERAL unnest(return_periods) AS periods(rp)
             ) AS period_values
-        """,
-        "adaptation": """
-            SELECT metrics.*, option.name AS adaptation_name,
-                option.level AS adaptation_protection_level,
-                protector_id AS protector_feature_id,
-                round((amount * 0.08)::numeric, 2) AS adaptation_cost,
-                round((annual * option.fraction)::numeric, 2) AS avoided_ead,
-                round((annual * 0.35 * option.fraction)::numeric, 2) AS avoided_eael
-            FROM metrics CROSS JOIN unnest(
-                %(adaptation_names)s::text[], %(adaptation_levels)s::float8[], %(adaptation_fractions)s::float8[]
-            ) AS option(name, level, fraction)
         """,
     }[model_type]
     conflict_columns = [
@@ -124,9 +103,6 @@ def insert_fixtures(model, model_type, features, scenarios, seed, adaptations):
                 "protectors": [item[2] for item in features],
                 "scenarios": json.dumps(scenarios),
                 "seed_prefix": f"{seed}:values:",
-                "adaptation_names": [item[0] for item in adaptations],
-                "adaptation_levels": [item[1] for item in adaptations],
-                "adaptation_fractions": [item[2] for item in adaptations],
             },
         )
         return cursor.fetchall()

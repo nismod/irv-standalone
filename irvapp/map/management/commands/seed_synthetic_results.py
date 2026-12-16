@@ -15,8 +15,10 @@ from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS, SYNTHETIC_QUANTILE_FACT
 from map.models import (
     AdaptationKind,
     AdaptationIntervention,
-    AdaptationDamage,
-    AdaptationCostBenefitResult,
+    AdaptationProtection,
+    AdaptationDamagesRP,
+    AdaptationDamagesExpected,
+    AdaptationCostBenefit,
     DamagesExpected,
     DamagesRp,
     Hazard,
@@ -364,7 +366,10 @@ class Command(BaseCommand):
                 connection.check_constraints()
                 tables = ", ".join(
                     connection.ops.quote_name(model._meta.db_table)
-                    for model in (*RESULT_MODELS.values(), AdaptationCostBenefitResult, AdaptationDamage)
+                    for model in (
+                        *RESULT_MODELS.values(), AdaptationCostBenefit,
+                        AdaptationDamagesExpected, AdaptationDamagesRP, AdaptationProtection,
+                    )
                 )
                 with connection.cursor() as cursor:
                     cursor.execute("TRUNCATE TABLE " + tables)
@@ -479,13 +484,13 @@ class Command(BaseCommand):
 
         def flush_adaptation_batch():
             if result_rows:
-                created = AdaptationCostBenefitResult.objects.bulk_create(
+                created = AdaptationCostBenefit.objects.bulk_create(
                     result_rows, batch_size=BATCH_SIZE,
                 )
                 result_row_ids.extend(row.pk for row in created if row.pk)
                 result_rows.clear()
             if damage_rows:
-                created = AdaptationDamage.objects.bulk_create(
+                created = AdaptationDamagesExpected.objects.bulk_create(
                     damage_rows, batch_size=BATCH_SIZE,
                 )
                 damage_row_ids.extend(row.pk for row in created if row.pk)
@@ -521,21 +526,24 @@ class Command(BaseCommand):
                             continue
                         for name, level, fraction in ADAPTATIONS:
                             kind, _ = kinds[(name, level)]
+                            kind.asset_types.add(feature.layer)
+                            kind.hazards.add(scenario.hazard)
                             key = (kind.pk, protector_id)
                             intervention = interventions.get(key)
                             if intervention is None:
                                 intervention = AdaptationIntervention.objects.create(
-                                    adaptation_kind=kind, protector_feature_id=protector_id,
-                                    cost_npv=round((baseline.damage_q50 or 0) * 0.08, 2),
+                                    adaptation_kind=kind,
+                                    cost_npv=max(1.0, round((baseline.damage_q50 or 0) * 0.08, 2)),
                                 )
+                                intervention.protected_features.add(protector_id)
                                 interventions[key] = intervention
                             intervention.protected_features.add(feature)
-                            result_rows.append(AdaptationCostBenefitResult(
+                            result_rows.append(AdaptationCostBenefit(
                                 feature=feature, intervention=intervention, scenario=scenario,
-                                cost_npv=intervention.cost_npv,
+                                cost_npv=max(1.0, round((baseline.damage_q50 or 0) * 0.08, 2)),
                                 benefit_npv=round((baseline.damage_q50 or 0) * fraction, 2),
                             ))
-                            damage_rows.append(AdaptationDamage(
+                            damage_rows.append(AdaptationDamagesExpected(
                                 feature=feature, intervention=intervention, scenario=scenario,
                                 **{field: None if getattr(baseline, field) is None else round(getattr(baseline, field) * (1 - fraction), 2)
                                    for field in DAMAGE_QUANTILE_FIELDS},
@@ -599,7 +607,7 @@ class Command(BaseCommand):
                 for key, model in RESULT_MODELS.items():
                     manifest = result_ids[key]
                     for first, last, count in insert_fixtures(
-                        model, key, features, sql_scenarios[key], seed, ADAPTATIONS
+                        model, key, features, sql_scenarios[key], seed
                     ):
                         ranges = manifest["ranges"]
                         if ranges and ranges[-1][1] + 1 == first:
@@ -681,10 +689,10 @@ class Command(BaseCommand):
         with transaction.atomic():
             for key, ids in run.result_ids.items():
                 if key == "adaptation_new_results":
-                    AdaptationCostBenefitResult.objects.filter(pk__in=ids).delete()
+                    AdaptationCostBenefit.objects.filter(pk__in=ids).delete()
                     continue
                 if key == "adaptation_new_damages":
-                    AdaptationDamage.objects.filter(pk__in=ids).delete()
+                    AdaptationDamagesExpected.objects.filter(pk__in=ids).delete()
                     continue
                 if key == "adaptation_new_interventions":
                     AdaptationIntervention.objects.filter(pk__in=ids).delete()
@@ -707,7 +715,7 @@ class Command(BaseCommand):
                     for model, field in (
                         (DamagesExpected, "scenario__parameter_set_id"),
                         (DamagesRp, "scenario__parameter_set_id"),
-                        (AdaptationCostBenefitResult, "scenario__parameter_set_id"),
+                        (AdaptationCostBenefit, "scenario__parameter_set_id"),
                     )
                 ):
                     ModelParameterSet.objects.filter(pk=parameter_set_id).delete()

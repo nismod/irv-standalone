@@ -13,8 +13,9 @@ from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS
 from map.models import (
     AdaptationKind,
     AdaptationIntervention,
-    AdaptationCostBenefitResult,
-    AdaptationDamage,
+    AdaptationCostBenefit,
+    AdaptationDamagesExpected,
+    AdaptationDamagesRP,
     DamagesExpected,
     DamagesRp,
     Dataset,
@@ -252,13 +253,12 @@ class AttributeLookupViewTests(TestCase):
     def test_protected_features_match_equivalent_numeric_parameters(self):
         scenario = HazardScenario.for_values("flood", "damages_expected", {"gwl": 2.0})
         kind = AdaptationKind.objects.create(name="wall", standard_of_protection=1.0)
-        intervention = AdaptationIntervention.objects.create(
-            adaptation_kind=kind, protector_feature=self.feature_1,
-        )
-        AdaptationCostBenefitResult.objects.create(
+        intervention = AdaptationIntervention.objects.create(adaptation_kind=kind)
+        intervention.protected_features.add(self.feature_1)
+        AdaptationCostBenefit.objects.create(
             feature=self.feature_1, intervention=intervention, scenario=scenario,
         )
-        AdaptationDamage.objects.create(
+        AdaptationDamagesExpected.objects.create(
             feature=self.feature_1, intervention=intervention, scenario=scenario,
             damage_q05=1, damage_q25=2, damage_q50=3, damage_q75=4, damage_q95=5,
         )
@@ -277,10 +277,10 @@ class AttributeLookupViewTests(TestCase):
         scenario = HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5"})
         kind = AdaptationKind.objects.create(name="wall", standard_of_protection=1.0)
         intervention = AdaptationIntervention.objects.create(adaptation_kind=kind)
-        AdaptationCostBenefitResult.objects.create(
+        AdaptationCostBenefit.objects.create(
             feature=self.feature_1, intervention=intervention, scenario=scenario, cost_npv=20.0,
         )
-        AdaptationDamage.objects.create(
+        AdaptationDamagesExpected.objects.create(
             feature=self.feature_1, intervention=intervention, scenario=scenario,
             damage_q05=5, damage_q25=7, damage_q50=10, damage_q75=12, damage_q95=15,
         )
@@ -312,6 +312,27 @@ class AttributeLookupViewTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()[str(self.feature_1.id)], 1.25)
+
+    def test_adaptation_expected_and_return_period_damages_use_separate_models(self):
+        intervention = AdaptationIntervention.objects.create(
+            adaptation_kind=AdaptationKind.objects.create(name="wall"),
+        )
+        expected_scenario = HazardScenario.for_values(
+            "flood", "damages_expected", {"epoch": 2050},
+        )
+        rp_scenario = HazardScenario.for_values(
+            "flood", "damages_rp", {"epoch": 2050},
+        )
+        expected = AdaptationDamagesExpected.objects.create(
+            intervention=intervention, feature=self.feature_1, scenario=expected_scenario,
+            **dict(zip(DAMAGE_QUANTILE_FIELDS, (1, 2, 3, 4, 5))),
+        )
+        return_period = AdaptationDamagesRP.objects.create(
+            intervention=intervention, feature=self.feature_1, scenario=rp_scenario, rp=100,
+            **dict(zip(DAMAGE_QUANTILE_FIELDS, (2, 3, 4, 5, 6))),
+        )
+        self.assertEqual(AdaptationDamagesExpected.objects.get(pk=expected.pk).damage_q50, 3)
+        self.assertEqual(AdaptationDamagesRP.objects.get(pk=return_period.pk).rp, 100)
 
     def test_returns_400_for_invalid_field_group(self):
         response = self.client.post(
@@ -551,13 +572,12 @@ class FeatureRouteTests(TestCase):
     def test_protected_features_returns_adaptation_options(self):
         scenario = HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5"})
         kind = AdaptationKind.objects.create(name="wall", standard_of_protection=1.0)
-        intervention = AdaptationIntervention.objects.create(
-            adaptation_kind=kind, protector_feature=self.feature_1,
-        )
-        AdaptationCostBenefitResult.objects.create(
+        intervention = AdaptationIntervention.objects.create(adaptation_kind=kind)
+        intervention.protected_features.add(self.feature_1)
+        AdaptationCostBenefit.objects.create(
             feature=self.feature_1, intervention=intervention, scenario=scenario, cost_npv=20.0,
         )
-        AdaptationDamage.objects.create(
+        AdaptationDamagesExpected.objects.create(
             feature=self.feature_1, intervention=intervention, scenario=scenario,
             damage_q05=1, damage_q25=2, damage_q50=3, damage_q75=4, damage_q95=5,
         )
@@ -582,10 +602,10 @@ class FeatureRouteTests(TestCase):
         scenario = HazardScenario.for_values("flood", "damages_expected", {"rcp": "8.5", "epoch": 2050})
         kind = AdaptationKind.objects.create(name="wall", standard_of_protection=1.0)
         intervention = AdaptationIntervention.objects.create(adaptation_kind=kind)
-        AdaptationCostBenefitResult.objects.create(
+        AdaptationCostBenefit.objects.create(
             feature=self.feature_1, intervention=intervention, scenario=scenario, cost_npv=20.0,
         )
-        AdaptationDamage.objects.create(
+        AdaptationDamagesExpected.objects.create(
             feature=self.feature_1, intervention=intervention, scenario=scenario,
             damage_q05=1, damage_q25=2, damage_q50=3, damage_q75=4, damage_q95=5,
         )

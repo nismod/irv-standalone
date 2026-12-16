@@ -10,7 +10,7 @@ from rest_framework.test import APIClient
 
 from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS
 from map.models import (
-    AdaptationKind, AdaptationIntervention, AdaptationCostBenefitResult, AdaptationDamage,
+    AdaptationKind, AdaptationIntervention, AdaptationCostBenefit, AdaptationDamagesExpected,
     DamagesExpected, Dataset, Feature, FeatureLayer, HazardScenario, LayerIdentity, ModelParameterSet,
 )
 
@@ -128,10 +128,11 @@ class ModelScenarioTests(TestCase):
         for protector, name in ((123, "Wall"), (456, "Raise")):
             kind = AdaptationKind.objects.create(name=name, standard_of_protection=50)
             protector_feature = self.features[0] if protector == 123 else self.features[1]
-            intervention = AdaptationIntervention.objects.create(adaptation_kind=kind, protector_feature=protector_feature)
+            intervention = AdaptationIntervention.objects.create(adaptation_kind=kind)
+            intervention.protected_features.add(protector_feature)
             scenario = HazardScenario.for_values("flood", "damages_expected", parameters)
-            AdaptationCostBenefitResult.objects.create(feature=self.features[0], intervention=intervention, scenario=scenario, cost_npv=20)
-            AdaptationDamage.objects.create(intervention=intervention, feature=self.features[0], scenario=scenario, damage_q05=1, damage_q25=2, damage_q50=3, damage_q75=4, damage_q95=5)
+            AdaptationCostBenefit.objects.create(feature=self.features[0], intervention=intervention, scenario=scenario, cost_npv=20)
+            AdaptationDamagesExpected.objects.create(intervention=intervention, feature=self.features[0], scenario=scenario, damage_q05=1, damage_q25=2, damage_q50=3, damage_q75=4, damage_q95=5)
         response = self.client.get("/map/model-scenarios/adaptation", {"protector_id": self.features[0].id})
         self.assertEqual(response.json(), [{
             "hazard": "flood", "parameters": parameters,
@@ -200,10 +201,11 @@ class ModelScenarioTests(TestCase):
         parameters = {"gwl": 2}
         for hazard in ("coastal", "flood"):
             kind, _ = AdaptationKind.objects.get_or_create(name="Wall", defaults={"standard_of_protection": 50})
-            intervention = AdaptationIntervention.objects.create(adaptation_kind=kind, protector_feature=self.features[0])
+            intervention = AdaptationIntervention.objects.create(adaptation_kind=kind)
+            intervention.protected_features.add(self.features[0])
             scenario = HazardScenario.for_values(hazard, "damages_expected", parameters)
-            AdaptationCostBenefitResult.objects.create(feature=self.features[0], intervention=intervention, scenario=scenario, cost_npv=20)
-            AdaptationDamage.objects.create(intervention=intervention, feature=self.features[0], scenario=scenario, damage_q05=1, damage_q25=2, damage_q50=3, damage_q75=4, damage_q95=5)
+            AdaptationCostBenefit.objects.create(feature=self.features[0], intervention=intervention, scenario=scenario, cost_npv=20)
+            AdaptationDamagesExpected.objects.create(intervention=intervention, feature=self.features[0], scenario=scenario, damage_q05=1, damage_q25=2, damage_q50=3, damage_q75=4, damage_q95=5)
             DamagesExpected.objects.create(feature=self.features[0], scenario=scenario, damage_q05=2, damage_q25=3, damage_q50=4, damage_q75=5, damage_q95=6)
         response = self.client.get("/map/model-scenarios/adaptation", {"protector_id": self.features[0].id})
         self.assertEqual([row["hazard"] for row in response.json()], ["flood"])

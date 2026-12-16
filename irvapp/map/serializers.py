@@ -3,7 +3,7 @@ from rest_framework import serializers
 
 from .permissions import inaccessible_raster_databases, raster_source_accessible, user_has_dataset_access
 from .models import (
-    AdaptationCostBenefitResult,
+    AdaptationCostBenefit,
     DamagesExpected,
     DamagesRp,
     Dataset,
@@ -27,7 +27,7 @@ class AdaptationResultSerializer(serializers.ModelSerializer):
     parameters = serializers.JSONField(source="scenario.parameter_set.parameters", read_only=True)
 
     class Meta:
-        model = AdaptationCostBenefitResult
+        model = AdaptationCostBenefit
         fields = ["id", "feature", "intervention", "scenario", "hazard", "parameters",
                   "adaptation_name", "adaptation_protection_level", "cost_npv", "benefit_npv"]
 
@@ -148,7 +148,7 @@ class NetworkLayerStyleSerializer(serializers.ModelSerializer):
 class FeatureDetailSerializer(serializers.ModelSerializer):
     # Explicitly map to Django's default reverse FK managers.
     adaptation = AdaptationResultSerializer(
-        source='adaptationcostbenefitresult_set',
+        source='adaptation_results',
         many=True,
         read_only=True,
     )

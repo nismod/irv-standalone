@@ -731,7 +731,7 @@ export type MapAdaptationResultsRetrieveData = {
     body?: never;
     path: {
         /**
-         * A unique integer value identifying this adaptation cost benefit result.
+         * A unique integer value identifying this adaptation cost benefit.
          */
         id: number;
     };
