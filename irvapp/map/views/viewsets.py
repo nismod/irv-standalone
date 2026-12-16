@@ -12,6 +12,7 @@ from map.serializers import (
     FeatureSerializer,
     FeatureDetailSerializer,
     AdaptationCostBenefitSerializer,
+    AdaptationResultSerializer,
     DamagesExpectedSerializer,
     DamagesRpSerializer,
     DatasetSerializer,
@@ -22,6 +23,7 @@ from map.serializers import (
 from map.models import (
     Feature,
     AdaptationCostBenefit,
+    AdaptationCostBenefitResult,
     DamagesExpected,
     DamagesRp,
     Dataset,
@@ -42,9 +44,9 @@ class FeatureViewset(viewsets.ReadOnlyModelViewSet):
         if self.action == "retrieve":
             restricted = inaccessible_hazard_ids(self.request.user)
             return queryset.prefetch_related(
-                Prefetch("adaptationcostbenefit_set", queryset=AdaptationCostBenefit.objects.exclude(
-                    hazard__in=restricted,
-                ).prefetch_related("parameter_set")),
+                Prefetch("adaptationcostbenefitresult_set", queryset=AdaptationCostBenefitResult.objects.exclude(
+                    scenario__hazard_id__in=restricted,
+                ).select_related("intervention__adaptation_kind", "scenario__parameter_set", "scenario")),
                 Prefetch("damagesexpected_set", queryset=DamagesExpected.objects.exclude(
                     scenario__hazard_id__in=restricted,
                 ).select_related("scenario").prefetch_related("scenario__parameter_set")),
@@ -70,6 +72,19 @@ class AdaptationCostBenefitViewset(viewsets.ReadOnlyModelViewSet):
         return super().get_queryset().filter(
             feature__layer__in=accessible_feature_layers(self.request.user)
         ).exclude(hazard__in=inaccessible_hazard_ids(self.request.user)).prefetch_related("parameter_set")
+
+
+class AdaptationResultViewset(viewsets.ReadOnlyModelViewSet):
+    queryset = AdaptationCostBenefitResult.objects.all()
+    serializer_class = AdaptationResultSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return self.queryset.filter(
+            feature__layer__in=accessible_feature_layers(self.request.user)
+        ).exclude(
+            scenario__hazard_id__in=inaccessible_hazard_ids(self.request.user)
+        ).select_related("feature", "intervention__adaptation_kind", "scenario__parameter_set", "scenario")
 
 
 class DamagesExpectedViewset(viewsets.ReadOnlyModelViewSet):

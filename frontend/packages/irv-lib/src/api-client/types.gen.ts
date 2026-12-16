@@ -4,23 +4,17 @@ export type ClientOptions = {
     baseUrl: string;
 };
 
-export type AdaptationCostBenefit = {
+export type AdaptationResult = {
     readonly id: number;
-    readonly parameters: {
-        [key: string]: unknown;
-    };
-    hazard: string;
-    adaptation_name: string;
-    adaptation_protection_level: number;
-    protector_feature_id?: number | null;
-    adaptation_cost?: number | null;
-    avoided_ead_amin?: number | null;
-    avoided_ead_mean?: number | null;
-    avoided_ead_amax?: number | null;
-    avoided_eael_amin?: number | null;
-    avoided_eael_mean?: number | null;
-    avoided_eael_amax?: number | null;
     feature: number;
+    intervention: number;
+    scenario: number;
+    readonly hazard: string;
+    readonly parameters: unknown;
+    readonly adaptation_name: string;
+    readonly adaptation_protection_level: number;
+    cost_npv?: number | null;
+    benefit_npv?: number | null;
 };
 
 export type AttributeLookupRequest = {
@@ -117,7 +111,7 @@ export type Feature = {
 
 export type FeatureDetail = {
     readonly id: number;
-    readonly adaptation: Array<AdaptationCostBenefit>;
+    readonly adaptation: Array<AdaptationResult>;
     readonly damages_expected: Array<DamagesExpected>;
     readonly damages_return_period: Array<DamagesRp>;
     string_id: string;
@@ -215,11 +209,11 @@ export type Page = {
     background_credit?: string | null;
 };
 
-export type PaginatedAdaptationCostBenefitList = {
+export type PaginatedAdaptationResultList = {
     count: number;
     next?: string | null;
     previous?: string | null;
-    results: Array<AdaptationCostBenefit>;
+    results: Array<AdaptationResult>;
 };
 
 export type PaginatedDamagesExpectedList = {
@@ -385,19 +379,12 @@ export type SortedFeature = {
     value: number | null;
 };
 
-export type AdaptationCostBenefitWritable = {
-    hazard: string;
-    adaptation_name: string;
-    adaptation_protection_level: number;
-    protector_feature_id?: number | null;
-    adaptation_cost?: number | null;
-    avoided_ead_amin?: number | null;
-    avoided_ead_mean?: number | null;
-    avoided_ead_amax?: number | null;
-    avoided_eael_amin?: number | null;
-    avoided_eael_mean?: number | null;
-    avoided_eael_amax?: number | null;
+export type AdaptationResultWritable = {
     feature: number;
+    intervention: number;
+    scenario: number;
+    cost_npv?: number | null;
+    benefit_npv?: number | null;
 };
 
 export type CurrentUserWritable = {
@@ -498,11 +485,11 @@ export type PageWritable = {
     background_credit?: string | null;
 };
 
-export type PaginatedAdaptationCostBenefitListWritable = {
+export type PaginatedAdaptationResultListWritable = {
     count: number;
     next?: string | null;
     previous?: string | null;
-    results: Array<AdaptationCostBenefitWritable>;
+    results: Array<AdaptationResultWritable>;
 };
 
 export type PaginatedDamagesExpectedListWritable = {
@@ -718,7 +705,7 @@ export type ContentMetadataRetrieveResponses = {
 
 export type ContentMetadataRetrieveResponse = ContentMetadataRetrieveResponses[keyof ContentMetadataRetrieveResponses];
 
-export type MapAdaptationCostBenefitsListData = {
+export type MapAdaptationResultsListData = {
     body?: never;
     path?: never;
     query?: {
@@ -731,29 +718,32 @@ export type MapAdaptationCostBenefitsListData = {
          */
         offset?: number;
     };
-    url: '/map/adaptation-cost-benefits';
+    url: '/map/adaptation-results';
 };
 
-export type MapAdaptationCostBenefitsListResponses = {
-    200: PaginatedAdaptationCostBenefitList;
+export type MapAdaptationResultsListResponses = {
+    200: PaginatedAdaptationResultList;
 };
 
-export type MapAdaptationCostBenefitsListResponse = MapAdaptationCostBenefitsListResponses[keyof MapAdaptationCostBenefitsListResponses];
+export type MapAdaptationResultsListResponse = MapAdaptationResultsListResponses[keyof MapAdaptationResultsListResponses];
 
-export type MapAdaptationCostBenefitsRetrieveData = {
+export type MapAdaptationResultsRetrieveData = {
     body?: never;
     path: {
+        /**
+         * A unique integer value identifying this adaptation cost benefit result.
+         */
         id: number;
     };
     query?: never;
-    url: '/map/adaptation-cost-benefits/{id}';
+    url: '/map/adaptation-results/{id}';
 };
 
-export type MapAdaptationCostBenefitsRetrieveResponses = {
-    200: AdaptationCostBenefit;
+export type MapAdaptationResultsRetrieveResponses = {
+    200: AdaptationResult;
 };
 
-export type MapAdaptationCostBenefitsRetrieveResponse = MapAdaptationCostBenefitsRetrieveResponses[keyof MapAdaptationCostBenefitsRetrieveResponses];
+export type MapAdaptationResultsRetrieveResponse = MapAdaptationResultsRetrieveResponses[keyof MapAdaptationResultsRetrieveResponses];
 
 export type MapAttributesCreateData = {
     body: AttributeLookupRequest;

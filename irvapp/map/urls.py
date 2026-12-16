@@ -14,7 +14,7 @@ risk = get_risk_provider()
 
 router = DefaultRouter(trailing_slash=False)
 router.register(r'features', risk.feature_viewset, basename='feature')
-router.register(r'adaptation-cost-benefits', risk.adaptation_viewset, basename='adaptationcostbenefit')
+router.register(r'adaptation-results', risk.adaptation_viewset, basename='adaptationresult')
 router.register(r'damages-expected', risk.expected_damages_viewset, basename='damagesexpected')
 router.register(r'damages-rp', risk.return_period_damages_viewset, basename='damagesrp')
 router.register(r'datasets', DatasetViewset)

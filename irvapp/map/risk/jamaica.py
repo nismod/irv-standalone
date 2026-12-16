@@ -1,7 +1,7 @@
 """Default risk endpoints for the existing risk schema."""
 
 from map.views import (
-    AdaptationCostBenefitViewset,
+    AdaptationResultViewset,
     AttributeLookupView,
     DamagesExpectedViewset,
     DamagesRpViewset,
@@ -14,7 +14,7 @@ from map.views.model_scenarios import ModelScenariosView
 
 class JamaicaRiskProvider:
     feature_viewset = FeatureViewset
-    adaptation_viewset = AdaptationCostBenefitViewset
+    adaptation_viewset = AdaptationResultViewset
     expected_damages_viewset = DamagesExpectedViewset
     return_period_damages_viewset = DamagesRpViewset
     scenarios_view = ModelScenariosView
