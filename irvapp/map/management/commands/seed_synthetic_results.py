@@ -14,6 +14,8 @@ from map.model_parameters import canonical_parameter_key
 from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS, SYNTHETIC_QUANTILE_FACTORS
 from map.models import (
     AdaptationKind,
+    AdaptationKindAssetTypes,
+    AdaptationKindHazardsProtected,
     AdaptationIntervention,
     AdaptationProtection,
     AdaptationDamagesRP,
@@ -487,6 +489,11 @@ class Command(BaseCommand):
         """Create synthetic options, interventions, protection links and damages."""
         result_rows, damage_rows, interventions = [], [], {}
         result_row_ids, damage_row_ids = [], []
+        # These links are independent of scenario; batch unique pairs across
+        # features so large --all-features runs do not retain them all in memory.
+        pending_asset_types = set()
+        pending_hazards = set()
+        pending_protections = set()
 
         def flush_adaptation_batch():
             if result_rows:
@@ -501,6 +508,38 @@ class Command(BaseCommand):
                 )
                 damage_row_ids.extend(row.pk for row in created if row.pk)
                 damage_rows.clear()
+
+        def flush_adaptation_relationships():
+            if pending_asset_types:
+                AdaptationKindAssetTypes.objects.bulk_create(
+                    [
+                        AdaptationKindAssetTypes(adaptation_kind_id=kind_id, asset_type_id=layer_id)
+                        for kind_id, layer_id in pending_asset_types
+                    ],
+                    batch_size=BATCH_SIZE,
+                    ignore_conflicts=True,
+                )
+                pending_asset_types.clear()
+            if pending_hazards:
+                AdaptationKindHazardsProtected.objects.bulk_create(
+                    [
+                        AdaptationKindHazardsProtected(adaptation_kind_id=kind_id, hazard_id=hazard_id)
+                        for kind_id, hazard_id in pending_hazards
+                    ],
+                    batch_size=BATCH_SIZE,
+                    ignore_conflicts=True,
+                )
+                pending_hazards.clear()
+            if pending_protections:
+                AdaptationProtection.objects.bulk_create(
+                    [
+                        AdaptationProtection(intervention_id=intervention_id, feature_id=feature_id)
+                        for intervention_id, feature_id in pending_protections
+                    ],
+                    batch_size=BATCH_SIZE,
+                    ignore_conflicts=True,
+                )
+                pending_protections.clear()
 
         feature_ids = [feature_id for ids in samples.values() for feature_id in ids]
         features = {row.pk: row for row in Feature.objects.filter(pk__in=feature_ids)}
@@ -522,6 +561,7 @@ class Command(BaseCommand):
                 else:
                     protector_id = ids[0]
                 feature = features[feature_id]
+                feature_interventions = set()
                 for hazard, combinations in scenarios.items():
                     for item in combinations:
                         canonical = canonical_parameter_key(item["parameters"])
@@ -532,8 +572,8 @@ class Command(BaseCommand):
                             continue
                         for name, level, fraction in ADAPTATIONS:
                             kind, _ = kinds[(name, level)]
-                            kind.asset_types.add(feature.layer)
-                            kind.hazards.add(scenario.hazard)
+                            pending_asset_types.add((kind.pk, feature.layer_id))
+                            pending_hazards.add((kind.pk, scenario.hazard_id))
                             key = (kind.pk, protector_id)
                             intervention = interventions.get(key)
                             if intervention is None:
@@ -541,9 +581,9 @@ class Command(BaseCommand):
                                     adaptation_kind=kind,
                                     cost_npv=max(1.0, round((baseline.damage_q50 or 0) * 0.08, 2)),
                                 )
-                                intervention.protected_features.add(protector_id)
+                                pending_protections.add((intervention.pk, protector_id))
                                 interventions[key] = intervention
-                            intervention.protected_features.add(feature)
+                            feature_interventions.add(intervention.pk)
                             result_rows.append(AdaptationCostBenefit(
                                 feature=feature, intervention=intervention, scenario=scenario,
                                 cost_npv=max(1.0, round((baseline.damage_q50 or 0) * 0.08, 2)),
@@ -556,11 +596,18 @@ class Command(BaseCommand):
                             ))
                             if len(result_rows) >= BATCH_SIZE:
                                 flush_adaptation_batch()
+                pending_protections.update(
+                    (intervention_id, feature_id)
+                    for intervention_id in feature_interventions
+                )
                 completed = position + 1
+                if completed % BATCH_SIZE == 0 or completed == len(ids):
+                    flush_adaptation_relationships()
                 if completed % 1000 == 0 or completed == len(ids):
                     self.stdout.write(f"  Generated adaptations for {layer}: {completed:,}/{len(ids):,} features")
                     self.stdout.flush()
         flush_adaptation_batch()
+        flush_adaptation_relationships()
         result_ids["adaptation_new_results"] = result_row_ids
         result_ids["adaptation_new_damages"] = damage_row_ids
         result_ids["adaptation_new_interventions"] = [row.pk for row in interventions.values()]
