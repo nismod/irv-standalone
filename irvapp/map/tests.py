@@ -305,8 +305,6 @@ class AttributeLookupViewTests(TestCase):
                         "adaptation_protection_level": 1.0,
                     }
                 )
-                + "&parameters="
-                + json.dumps({"eael_days": 15})
             ),
         )
 

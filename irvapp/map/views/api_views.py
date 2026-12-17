@@ -266,9 +266,6 @@ class SortedFeaturesView(FieldGroupQueryParsingMixin, APIView):
                 )
 
                 if field == "cost_benefit_ratio":
-                    eael_days = 1
-                    if field_params is not None:
-                        eael_days = field_params["eael_days"]
                     query = query.annotate(
                         value=ExpressionWrapper(
                             F("avoided_damage") / F("cost_npv"),
@@ -369,7 +366,6 @@ class ProtectedFeaturesView(APIView):
             "adaptation_protection_level": row.intervention.adaptation_kind.standard_of_protection,
             "adaptation_cost": row.cost_npv,
             "avoided_ead_mean": row.avoided_damage,
-            "avoided_eael_mean": 0,
             "hazard": row.scenario.hazard_id,
             "parameters": row.scenario.parameter_set.parameters,
         } for row in query]
@@ -529,9 +525,6 @@ class AttributeLookupView(FieldGroupQueryParsingMixin, APIView):
             )
 
             if field == "cost_benefit_ratio":
-                eael_days = 1
-                if field_params is not None:
-                    eael_days = field_params["eael_days"]
                 ratio = ExpressionWrapper(
                     F("avoided_damage") / F("cost_npv"),
                     output_field=FloatField(),

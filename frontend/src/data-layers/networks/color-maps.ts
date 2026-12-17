@@ -22,13 +22,6 @@ export const avoided_ead_mean: ColorSpec = {
   empty: NODATA_COLOR,
 };
 
-export const avoided_eael_mean: ColorSpec = {
-  scale: d3Scale.scaleSequential,
-  scheme: invertColorScale(d3ScaleChromatic.interpolateInferno),
-  range: [0, 1e7],
-  empty: NODATA_COLOR,
-};
-
 export const adaptation_cost: ColorSpec = {
   scale: d3Scale.scaleSequential,
   scheme: discardSides(d3ScaleChromatic.interpolateGreens, 0.2, 0.2),

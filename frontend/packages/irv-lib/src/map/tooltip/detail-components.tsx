@@ -410,9 +410,6 @@ export const CoastalDefenceDetails: FC<DetailsComponentProps> = ({ f }) => {
                         <TableCell sx={{ fontSize: '0.7rem' }} align="right">
                           Avoided EAD ($)
                         </TableCell>
-                        <TableCell sx={{ fontSize: '0.7rem' }} align="right">
-                          Avoided EAEL ($)
-                        </TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
@@ -421,9 +418,6 @@ export const CoastalDefenceDetails: FC<DetailsComponentProps> = ({ f }) => {
                           <TableCell>{feature.string_id}</TableCell>
                           <TableCell>{feature.layer}</TableCell>
                           <TableCell align="right">{numFormat(feature.avoided_ead_mean)}</TableCell>
-                          <TableCell align="right">
-                            {numFormat(feature.avoided_eael_mean)}
-                          </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>

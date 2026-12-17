@@ -310,7 +310,6 @@ export type ProtectedFeature = {
     adaptation_protection_level: number;
     adaptation_cost: number | null;
     avoided_ead_mean: number | null;
-    avoided_eael_mean: number | null;
     hazard: string;
     parameters: {
         [key: string]: unknown;

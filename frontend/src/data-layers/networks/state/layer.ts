@@ -68,10 +68,8 @@ export const showProtectorFeaturesState = atom<boolean>(
 );
 
 export const adaptationFieldState = atom<
-  'avoided_ead_mean' | 'avoided_eael_mean' | 'adaptation_cost' | 'cost_benefit_ratio'
+  'avoided_ead_mean' | 'adaptation_cost' | 'cost_benefit_ratio'
 >('avoided_ead_mean');
-
-export const adaptationCostBenefitRatioEaelDaysState = atom<number>(15);
 
 export const adaptationDataParamsStateEffect: StateEffect<AdaptationOptionParams> = (
   { get, set },
@@ -144,21 +142,12 @@ export const adaptationFieldSpecState = atom<FieldSpec | null>((get) => {
     : get(adaptationScenarioState).result;
   if (!result) return null;
 
-  let fieldParams: {
-    eael_days?: number;
-  } = {};
-  if (field === 'cost_benefit_ratio') {
-    fieldParams = {
-      eael_days: get(adaptationCostBenefitRatioEaelDaysState),
-    };
-  }
-
   return {
     fieldGroup: 'adaptation',
     unit:
       field === 'cost_benefit_ratio'
         ? undefined
-        : `${get(mapViewConfig).app.currency}${field === 'avoided_eael_mean' ? '/day' : ''}`,
+        : get(mapViewConfig).app.currency,
     fieldDimensions: {
       ...scenarioDimensions(result),
       // Protector results are supplied by the protected-features query. Keep
@@ -166,7 +155,7 @@ export const adaptationFieldSpecState = atom<FieldSpec | null>((get) => {
       ...(protector ? { protector_id: protector.protectorId } : {}),
     },
     field,
-    fieldParams,
+    fieldParams: {},
   };
 });
 

@@ -124,7 +124,6 @@ function handlers(hasAssetScenario: boolean) {
           layer: layerId,
           adaptation_cost: 100,
           avoided_ead_mean: avoidedDamages,
-          avoided_eael_mean: 500,
         },
       ]);
     }),

@@ -200,14 +200,6 @@ class AdaptationDimensionsSerializer(serializers.Serializer):
     adaptation_protection_level = serializers.FloatField()
 
 
-class AdaptationCostBenefitRatioParametersSerializer(serializers.Serializer):
-    eael_days = serializers.IntegerField(min_value=1, max_value=30)
-
-    def validate_eael_days(self, value):
-        # Keep parity with FastAPI behavior while upstream data is corrected.
-        return value / 15
-
-
 class ProtectedFeatureSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     string_id = serializers.CharField()
@@ -216,7 +208,6 @@ class ProtectedFeatureSerializer(serializers.Serializer):
     adaptation_protection_level = serializers.FloatField()
     adaptation_cost = serializers.FloatField(allow_null=True)
     avoided_ead_mean = serializers.FloatField(allow_null=True)
-    avoided_eael_mean = serializers.FloatField(allow_null=True)
     hazard = serializers.CharField()
     parameters = ModelParametersField()
 

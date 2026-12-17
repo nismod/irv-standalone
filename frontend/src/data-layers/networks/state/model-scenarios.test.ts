@@ -97,16 +97,13 @@ describe('model scenario query flow', () => {
       expect(store.get(adaptationFieldSpecState)?.unit).toBe('MUR');
     });
     store.set(damageTypeState, 'indirect');
-    store.set(adaptationFieldState, 'avoided_eael_mean');
     expect(store.get(damagesFieldState).unit).toBe('MUR/day');
-    expect(store.get(adaptationFieldSpecState).unit).toBe('MUR/day');
     const config = store.get(mapViewConfig);
     store.set(mapViewConfig as PrimitiveAtom<typeof config>, {
       ...config,
       app: { ...config.app, currency: 'USD' },
     });
     expect(store.get(damagesFieldState).unit).toBe('USD/day');
-    expect(store.get(adaptationFieldSpecState).unit).toBe('USD/day');
     store.set(damageTypeState, 'direct');
     store.set(adaptationFieldState, 'cost_benefit_ratio');
     expect(store.get(damagesFieldState).unit).toBe('USD');
