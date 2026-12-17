@@ -22,3 +22,4 @@ records.
 - [0008: Model parameter sets as JSONB](0008-model-parameter-sets-as-jsonb.md)
 - [0009: Single-hazard damage scenarios](0009-single-hazard-damage-scenarios.md)
 - [0010: Damage quantiles](0010-damage-quantiles.md)
+- [0011: Intervention-based adaptation results](0011-intervention-based-adaptation-results.md)
