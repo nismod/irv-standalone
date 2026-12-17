@@ -14,6 +14,7 @@ from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS
 from map.management.commands.seed_synthetic_results import Command, RESULT_MODELS
 from map.models import (
     AdaptationDamagesExpected,
+    AdaptationKind,
     AdaptationIntervention,
     AdaptationProtection,
     AdaptationCostBenefit,
@@ -430,7 +431,22 @@ class SyntheticResultsTests(TestCase):
             )
 
     def test_replace_preview_then_replaces_all_results_and_preserves_features(self):
+        self.seed("--name", "before-replace")
         self.imported_results()
+        owned_intervention_ids = set(
+            SyntheticDataRun.objects.get(name="before-replace")
+            .result_ids["adaptation_new_interventions"]
+        )
+        kind = AdaptationKind.objects.create(name="Imported option")
+        imported_intervention = AdaptationIntervention.objects.create(adaptation_kind=kind)
+        imported_intervention.protected_features.add(self.other_feature)
+        imported_link = AdaptationProtection.objects.get(intervention=imported_intervention)
+        imported_adaptation = AdaptationCostBenefit.objects.create(
+            feature=self.other_feature,
+            intervention=imported_intervention,
+            scenario=DamagesExpected.objects.first().scenario,
+            cost_npv=5,
+        )
         original = self.snapshot()
         features = list(Feature.objects.order_by("id").values())
         output = self.seed("--replace", "--all-features", "--dry-run")
@@ -438,6 +454,11 @@ class SyntheticResultsTests(TestCase):
         self.assertEqual(original, self.snapshot())
         self.seed("--replace", "--all-features")
         self.assertEqual(features, list(Feature.objects.order_by("id").values()))
+        self.assertTrue(AdaptationIntervention.objects.filter(pk=imported_intervention.pk).exists())
+        self.assertTrue(AdaptationProtection.objects.filter(pk=imported_link.pk).exists())
+        self.assertFalse(AdaptationCostBenefit.objects.filter(pk=imported_adaptation.pk).exists())
+        self.assertFalse(AdaptationIntervention.objects.filter(pk__in=owned_intervention_ids).exists())
+        self.assertFalse(AdaptationProtection.objects.filter(intervention_id__in=owned_intervention_ids).exists())
         for key, model in RESULT_MODELS.items():
             field = "hazard" if key == "adaptation" else "scenario__hazard_id"
             self.assertFalse(model.objects.filter(**{field: "cyclone"}).exists())

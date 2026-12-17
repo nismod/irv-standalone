@@ -5,7 +5,11 @@ from django.db import migrations, models
 
 
 def discard_existing_adaptation_rows(apps, schema_editor):
-    """Synthetic data is reseeded after this schema replacement."""
+    """Discard interim adaptation data before regenerating synthetic fixtures.
+
+    This reset is intentional for this pre-release app, which has no populated
+    deployments. It is not a data-preserving migration.
+    """
     alias = schema_editor.connection.alias
     apps.get_model("map", "AdaptationCostBenefitResult").objects.using(alias).all().delete()
     apps.get_model("map", "AdaptationDamage").objects.using(alias).all().delete()
@@ -15,6 +19,12 @@ def discard_existing_adaptation_rows(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
+
+    # On PostgreSQL, deleting the old rows and then altering their tables in
+    # the same transaction leaves deferred FK trigger events pending. Run each
+    # operation in autocommit mode so the destructive reset completes before
+    # the schema changes begin.
+    atomic = False
 
     dependencies = [
         ('map', '0047_enforce_adaptation_damage_uniqueness'),

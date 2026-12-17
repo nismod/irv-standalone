@@ -226,7 +226,11 @@ class Command(BaseCommand):
         action.add_argument(
             "--replace",
             action="store_true",
-            help="Replace ALL rows in the four result tables, then seed the selected layers/hazards in one transaction. Feature tables are preserved.",
+            help=(
+                "Replace all existing risk/adaptation result and damage rows, including imported rows, "
+                "then seed the selected scope in one transaction. Feature records and protection links "
+                "for unowned interventions are preserved."
+            ),
         )
 
     def handle(self, *args, **options):
@@ -361,14 +365,16 @@ class Command(BaseCommand):
 
         with transaction.atomic():
             if options["replace"]:
-                # The four tables contain results only. No CASCADE or feature
-                # table is included; TRUNCATE is transactional in PostgreSQL.
+                # Result/damage tables are reset transactionally. Protection
+                # links are shared with imported interventions, so leave that
+                # table intact; deleting owned interventions below cascades
+                # only their links.
                 connection.check_constraints()
                 tables = ", ".join(
                     connection.ops.quote_name(model._meta.db_table)
                     for model in (
                         *RESULT_MODELS.values(), AdaptationCostBenefit,
-                        AdaptationDamagesExpected, AdaptationDamagesRP, AdaptationProtection,
+                        AdaptationDamagesExpected, AdaptationDamagesRP,
                     )
                 )
                 with connection.cursor() as cursor:
