@@ -9,7 +9,7 @@ from map.permissions import accessible_feature_layers, inaccessible_hazard_ids
 from map.serializers import ModelParametersField
 
 from map.models import (
-    AdaptationCostBenefitResult, DamagesExpected, Feature, HazardScenario, ModelParameterSet,
+    AdaptationCostBenefit, DamagesExpected, Feature, HazardScenario, ModelParameterSet,
 )
 
 
@@ -125,7 +125,7 @@ class ModelScenariosView(APIView):
                 protector_id = serializers.IntegerField().run_validation(protector_id)
             except serializers.ValidationError as exc:
                 return Response({"protector_id": exc.detail}, status=status.HTTP_400_BAD_REQUEST)
-            scoped_results = scoped_results.filter(protector_feature_id=protector_id)
+            scoped_results = scoped_results.filter(intervention__protections__feature_id=protector_id)
 
         candidates = scenario_combinations(model, index_fields, scenario_ids)
         if field_group == "adaptation":
@@ -179,7 +179,7 @@ class ModelScenariosView(APIView):
         if hazard == "all" or len(request.query_params.getlist("hazard")) > 1:
             return Response({"hazard": ["Select a single hazard when filtering the catalogue."]}, status=400)
         restricted = inaccessible_hazard_ids(request.user)
-        rows = AdaptationCostBenefitResult.objects.filter(
+        rows = AdaptationCostBenefit.objects.filter(
             feature__layer__in=accessible_feature_layers(request.user),
             scenario__parameter_set__model_type="damages_expected",
         ).exclude(scenario__hazard_id__in={*restricted, "all"})
@@ -195,7 +195,7 @@ class ModelScenariosView(APIView):
                 protector_id = serializers.IntegerField().run_validation(protector_id)
             except serializers.ValidationError as exc:
                 return Response({"protector_id": exc.detail}, status=status.HTTP_400_BAD_REQUEST)
-            rows = rows.filter(intervention__protector_feature_id=protector_id)
+            rows = rows.filter(intervention__protections__feature_id=protector_id)
         combinations = rows.values_list(
             "scenario__hazard_id", "scenario__parameter_set_id",
             "intervention__adaptation_kind__name",

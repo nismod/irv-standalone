@@ -28,8 +28,8 @@ from map.serializers import (
 )
 from map.models import (
     Feature,
-    AdaptationCostBenefitResult,
-    AdaptationDamage,
+    AdaptationCostBenefit,
+    AdaptationDamagesExpected,
     DamagesExpected,
     HazardScenario,
 )
@@ -57,16 +57,16 @@ def expected_damage_filter(dimensions, restricted_hazards):
 
 def adaptation_result_query(dimensions, restricted_hazards):
     """New adaptation result rows with baseline minus protected expected damage."""
-    rows = AdaptationCostBenefitResult.objects.filter(
+    rows = AdaptationCostBenefit.objects.filter(
         scenario__hazard_id=dimensions["hazard"],
         scenario__parameter_set__model_type="damages_expected",
         scenario__parameter_set__canonical_key=canonical_parameter_key(dimensions["parameters"]),
         intervention__adaptation_kind__name=dimensions["adaptation_name"],
         intervention__adaptation_kind__standard_of_protection=dimensions["adaptation_protection_level"],
     ).exclude(scenario__hazard_id__in=restricted_hazards)
-    protected = AdaptationDamage.objects.filter(
+    protected = AdaptationDamagesExpected.objects.filter(
         intervention_id=OuterRef("intervention_id"), feature_id=OuterRef("feature_id"),
-        scenario_id=OuterRef("scenario_id"), rp__isnull=True,
+        scenario_id=OuterRef("scenario_id"),
     ).values("damage_q50")[:1]
     baseline = DamagesExpected.objects.filter(
         feature_id=OuterRef("feature_id"), scenario_id=OuterRef("scenario_id"),
@@ -266,9 +266,6 @@ class SortedFeaturesView(FieldGroupQueryParsingMixin, APIView):
                 )
 
                 if field == "cost_benefit_ratio":
-                    eael_days = 1
-                    if field_params is not None:
-                        eael_days = field_params["eael_days"]
                     query = query.annotate(
                         value=ExpressionWrapper(
                             F("avoided_damage") / F("cost_npv"),
@@ -340,17 +337,17 @@ class ProtectedFeaturesView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        query = AdaptationCostBenefitResult.objects.filter(
-            intervention__protector_feature_id=protector_id,
+        query = AdaptationCostBenefit.objects.filter(
+            intervention__protections__feature_id=protector_id,
             feature__layer__in=accessible_feature_layers(request.user),
             scenario__parameter_set__model_type="damages_expected",
             scenario__parameter_set__canonical_key=canonical_parameter_key(parameter_validation),
         ).exclude(scenario__hazard_id__in=inaccessible_hazard_ids(request.user)).select_related(
             "feature__layer", "intervention__adaptation_kind", "scenario__parameter_set", "scenario",
         ).order_by("feature_id", "intervention__adaptation_kind__name", "scenario__hazard_id")
-        protected_damage = AdaptationDamage.objects.filter(
+        protected_damage = AdaptationDamagesExpected.objects.filter(
             intervention_id=OuterRef("intervention_id"), feature_id=OuterRef("feature_id"),
-            scenario_id=OuterRef("scenario_id"), rp__isnull=True,
+            scenario_id=OuterRef("scenario_id"),
         ).values("damage_q50")[:1]
         baseline_damage = DamagesExpected.objects.filter(
             feature_id=OuterRef("feature_id"), scenario_id=OuterRef("scenario_id"),
@@ -369,7 +366,6 @@ class ProtectedFeaturesView(APIView):
             "adaptation_protection_level": row.intervention.adaptation_kind.standard_of_protection,
             "adaptation_cost": row.cost_npv,
             "avoided_ead_mean": row.avoided_damage,
-            "avoided_eael_mean": 0,
             "hazard": row.scenario.hazard_id,
             "parameters": row.scenario.parameter_set.parameters,
         } for row in query]
@@ -529,9 +525,6 @@ class AttributeLookupView(FieldGroupQueryParsingMixin, APIView):
             )
 
             if field == "cost_benefit_ratio":
-                eael_days = 1
-                if field_params is not None:
-                    eael_days = field_params["eael_days"]
                 ratio = ExpressionWrapper(
                     F("avoided_damage") / F("cost_npv"),
                     output_field=FloatField(),

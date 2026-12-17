@@ -65,7 +65,7 @@ export const AssetListPage = () => {
         unit:
           selectedFieldSpec.field === 'cost_benefit_ratio'
             ? undefined
-            : `${currency}${['eael_mean', 'avoided_eael_mean'].includes(selectedFieldSpec.field) ? '/day' : ''}`,
+            : `${currency}${selectedFieldSpec.field === 'eael_mean' ? '/day' : ''}`,
       }
     : null;
 

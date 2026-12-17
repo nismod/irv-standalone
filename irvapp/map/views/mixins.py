@@ -1,10 +1,8 @@
 import json
-from typing import cast
 
 from map.serializers import (
     ExpectedDamagesDimensionsSerializer,
     AdaptationDimensionsSerializer,
-    AdaptationCostBenefitRatioParametersSerializer,
 )
 
 
@@ -39,11 +37,5 @@ class FieldGroupQueryParsingMixin:
         field,
         parameters_data,
     ) -> tuple[dict[str, float] | None, object | None]:
-        if field_group == "adaptation" and field == "cost_benefit_ratio":
-            serializer = AdaptationCostBenefitRatioParametersSerializer(
-                data=parameters_data
-            )
-            if not serializer.is_valid():
-                return None, serializer.errors
-            return cast(dict[str, float], serializer.validated_data), None
+        """Accept the optional legacy query object; no fields use extra parameters now."""
         return None, None

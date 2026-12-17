@@ -14,9 +14,13 @@ from map.model_parameters import canonical_parameter_key
 from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS, SYNTHETIC_QUANTILE_FACTORS
 from map.models import (
     AdaptationKind,
+    AdaptationKindAssetTypes,
+    AdaptationKindHazardsProtected,
     AdaptationIntervention,
-    AdaptationDamage,
-    AdaptationCostBenefitResult,
+    AdaptationProtection,
+    AdaptationDamagesRP,
+    AdaptationDamagesExpected,
+    AdaptationCostBenefit,
     DamagesExpected,
     DamagesRp,
     Hazard,
@@ -224,7 +228,11 @@ class Command(BaseCommand):
         action.add_argument(
             "--replace",
             action="store_true",
-            help="Replace ALL rows in the four result tables, then seed the selected layers/hazards in one transaction. Feature tables are preserved.",
+            help=(
+                "Replace all existing risk/adaptation result and damage rows, including imported rows, "
+                "then seed the selected scope in one transaction. Feature records and protection links "
+                "for unowned interventions are preserved."
+            ),
         )
 
     def handle(self, *args, **options):
@@ -359,12 +367,17 @@ class Command(BaseCommand):
 
         with transaction.atomic():
             if options["replace"]:
-                # The four tables contain results only. No CASCADE or feature
-                # table is included; TRUNCATE is transactional in PostgreSQL.
+                # Result/damage tables are reset transactionally. Protection
+                # links are shared with imported interventions, so leave that
+                # table intact; deleting owned interventions below cascades
+                # only their links.
                 connection.check_constraints()
                 tables = ", ".join(
                     connection.ops.quote_name(model._meta.db_table)
-                    for model in (*RESULT_MODELS.values(), AdaptationCostBenefitResult, AdaptationDamage)
+                    for model in (
+                        *RESULT_MODELS.values(), AdaptationCostBenefit,
+                        AdaptationDamagesExpected, AdaptationDamagesRP,
+                    )
                 )
                 with connection.cursor() as cursor:
                     cursor.execute("TRUNCATE TABLE " + tables)
@@ -476,20 +489,57 @@ class Command(BaseCommand):
         """Create synthetic options, interventions, protection links and damages."""
         result_rows, damage_rows, interventions = [], [], {}
         result_row_ids, damage_row_ids = [], []
+        # These links are independent of scenario; batch unique pairs across
+        # features so large --all-features runs do not retain them all in memory.
+        pending_asset_types = set()
+        pending_hazards = set()
+        pending_protections = set()
 
         def flush_adaptation_batch():
             if result_rows:
-                created = AdaptationCostBenefitResult.objects.bulk_create(
+                created = AdaptationCostBenefit.objects.bulk_create(
                     result_rows, batch_size=BATCH_SIZE,
                 )
                 result_row_ids.extend(row.pk for row in created if row.pk)
                 result_rows.clear()
             if damage_rows:
-                created = AdaptationDamage.objects.bulk_create(
+                created = AdaptationDamagesExpected.objects.bulk_create(
                     damage_rows, batch_size=BATCH_SIZE,
                 )
                 damage_row_ids.extend(row.pk for row in created if row.pk)
                 damage_rows.clear()
+
+        def flush_adaptation_relationships():
+            if pending_asset_types:
+                AdaptationKindAssetTypes.objects.bulk_create(
+                    [
+                        AdaptationKindAssetTypes(adaptation_kind_id=kind_id, asset_type_id=layer_id)
+                        for kind_id, layer_id in pending_asset_types
+                    ],
+                    batch_size=BATCH_SIZE,
+                    ignore_conflicts=True,
+                )
+                pending_asset_types.clear()
+            if pending_hazards:
+                AdaptationKindHazardsProtected.objects.bulk_create(
+                    [
+                        AdaptationKindHazardsProtected(adaptation_kind_id=kind_id, hazard_id=hazard_id)
+                        for kind_id, hazard_id in pending_hazards
+                    ],
+                    batch_size=BATCH_SIZE,
+                    ignore_conflicts=True,
+                )
+                pending_hazards.clear()
+            if pending_protections:
+                AdaptationProtection.objects.bulk_create(
+                    [
+                        AdaptationProtection(intervention_id=intervention_id, feature_id=feature_id)
+                        for intervention_id, feature_id in pending_protections
+                    ],
+                    batch_size=BATCH_SIZE,
+                    ignore_conflicts=True,
+                )
+                pending_protections.clear()
 
         feature_ids = [feature_id for ids in samples.values() for feature_id in ids]
         features = {row.pk: row for row in Feature.objects.filter(pk__in=feature_ids)}
@@ -511,6 +561,7 @@ class Command(BaseCommand):
                 else:
                     protector_id = ids[0]
                 feature = features[feature_id]
+                feature_interventions = set()
                 for hazard, combinations in scenarios.items():
                     for item in combinations:
                         canonical = canonical_parameter_key(item["parameters"])
@@ -521,32 +572,42 @@ class Command(BaseCommand):
                             continue
                         for name, level, fraction in ADAPTATIONS:
                             kind, _ = kinds[(name, level)]
+                            pending_asset_types.add((kind.pk, feature.layer_id))
+                            pending_hazards.add((kind.pk, scenario.hazard_id))
                             key = (kind.pk, protector_id)
                             intervention = interventions.get(key)
                             if intervention is None:
                                 intervention = AdaptationIntervention.objects.create(
-                                    adaptation_kind=kind, protector_feature_id=protector_id,
-                                    cost_npv=round((baseline.damage_q50 or 0) * 0.08, 2),
+                                    adaptation_kind=kind,
+                                    cost_npv=max(1.0, round((baseline.damage_q50 or 0) * 0.08, 2)),
                                 )
+                                pending_protections.add((intervention.pk, protector_id))
                                 interventions[key] = intervention
-                            intervention.protected_features.add(feature)
-                            result_rows.append(AdaptationCostBenefitResult(
+                            feature_interventions.add(intervention.pk)
+                            result_rows.append(AdaptationCostBenefit(
                                 feature=feature, intervention=intervention, scenario=scenario,
-                                cost_npv=intervention.cost_npv,
+                                cost_npv=max(1.0, round((baseline.damage_q50 or 0) * 0.08, 2)),
                                 benefit_npv=round((baseline.damage_q50 or 0) * fraction, 2),
                             ))
-                            damage_rows.append(AdaptationDamage(
+                            damage_rows.append(AdaptationDamagesExpected(
                                 feature=feature, intervention=intervention, scenario=scenario,
                                 **{field: None if getattr(baseline, field) is None else round(getattr(baseline, field) * (1 - fraction), 2)
                                    for field in DAMAGE_QUANTILE_FIELDS},
                             ))
                             if len(result_rows) >= BATCH_SIZE:
                                 flush_adaptation_batch()
+                pending_protections.update(
+                    (intervention_id, feature_id)
+                    for intervention_id in feature_interventions
+                )
                 completed = position + 1
+                if completed % BATCH_SIZE == 0 or completed == len(ids):
+                    flush_adaptation_relationships()
                 if completed % 1000 == 0 or completed == len(ids):
                     self.stdout.write(f"  Generated adaptations for {layer}: {completed:,}/{len(ids):,} features")
                     self.stdout.flush()
         flush_adaptation_batch()
+        flush_adaptation_relationships()
         result_ids["adaptation_new_results"] = result_row_ids
         result_ids["adaptation_new_damages"] = damage_row_ids
         result_ids["adaptation_new_interventions"] = [row.pk for row in interventions.values()]
@@ -599,7 +660,7 @@ class Command(BaseCommand):
                 for key, model in RESULT_MODELS.items():
                     manifest = result_ids[key]
                     for first, last, count in insert_fixtures(
-                        model, key, features, sql_scenarios[key], seed, ADAPTATIONS
+                        model, key, features, sql_scenarios[key], seed
                     ):
                         ranges = manifest["ranges"]
                         if ranges and ranges[-1][1] + 1 == first:
@@ -681,10 +742,10 @@ class Command(BaseCommand):
         with transaction.atomic():
             for key, ids in run.result_ids.items():
                 if key == "adaptation_new_results":
-                    AdaptationCostBenefitResult.objects.filter(pk__in=ids).delete()
+                    AdaptationCostBenefit.objects.filter(pk__in=ids).delete()
                     continue
                 if key == "adaptation_new_damages":
-                    AdaptationDamage.objects.filter(pk__in=ids).delete()
+                    AdaptationDamagesExpected.objects.filter(pk__in=ids).delete()
                     continue
                 if key == "adaptation_new_interventions":
                     AdaptationIntervention.objects.filter(pk__in=ids).delete()
@@ -707,7 +768,7 @@ class Command(BaseCommand):
                     for model, field in (
                         (DamagesExpected, "scenario__parameter_set_id"),
                         (DamagesRp, "scenario__parameter_set_id"),
-                        (AdaptationCostBenefitResult, "scenario__parameter_set_id"),
+                        (AdaptationCostBenefit, "scenario__parameter_set_id"),
                     )
                 ):
                     ModelParameterSet.objects.filter(pk=parameter_set_id).delete()

@@ -154,7 +154,7 @@ class JamaicaETLTests(ParquetFixture, TestCase):
         reload_features([replacement], ['roads'])
         self.assertEqual(DamagesExpected.objects.get().damage_q50, 5)
         other = Feature(id=12, string_id='new', layer_id='roads', properties={}, geom=Point(1, 2, srid=4326))
-        with self.assertRaisesRegex(ValueError, 'referenced by results'):
+        with self.assertRaisesRegex(ValueError, 'referenced by adaptation or damage results'):
             reload_features([other], ['roads'])
         self.assertFalse(Feature.objects.filter(pk=12).exists())
         self.assertEqual(Feature.objects.get(pk=10).string_id, 'updated')

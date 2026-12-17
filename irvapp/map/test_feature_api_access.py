@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 
 from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS
 from map.models import (
-    AdaptationKind, AdaptationIntervention, AdaptationCostBenefitResult,
+    AdaptationKind, AdaptationIntervention, AdaptationCostBenefit,
     DamagesExpected, DamagesRp, Dataset, Feature,
     FeatureLayer, Hazard, HazardScenario, LayerIdentity, ModelParameterSet, RasterLayer,
 )
@@ -48,8 +48,9 @@ class FeatureAPIAccessTests(TestCase):
                 scenario=HazardScenario.for_values("flood", "damages_rp", params),
             )
             kind, _ = AdaptationKind.objects.get_or_create(name="wall", defaults={"standard_of_protection": 1})
-            intervention = AdaptationIntervention.objects.create(adaptation_kind=kind, protector_feature=feature)
-            self.adaptations[name] = AdaptationCostBenefitResult.objects.create(
+            intervention = AdaptationIntervention.objects.create(adaptation_kind=kind)
+            intervention.protected_features.add(feature)
+            self.adaptations[name] = AdaptationCostBenefit.objects.create(
                 feature=feature, scenario=self.damages[name].scenario, intervention=intervention, cost_npv=5,
             )
         self.client = APIClient()
@@ -167,8 +168,9 @@ class FeatureAPIAccessTests(TestCase):
             scenario=HazardScenario.for_values('coastal', 'damages_expected', params),
         )
         kind, _ = AdaptationKind.objects.get_or_create(name="wall", defaults={"standard_of_protection": 1})
-        intervention = AdaptationIntervention.objects.create(adaptation_kind=kind, protector_feature=self.features['allowed'])
-        adaptation = AdaptationCostBenefitResult.objects.create(
+        intervention = AdaptationIntervention.objects.create(adaptation_kind=kind)
+        intervention.protected_features.add(self.features['allowed'])
+        adaptation = AdaptationCostBenefit.objects.create(
             feature=self.features['allowed'], scenario=result.scenario, intervention=intervention,
         )
         dimensions = {'hazard': 'coastal', 'parameters': params}

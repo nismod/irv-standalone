@@ -13,9 +13,11 @@ from rest_framework.test import APIClient
 from map.damage_quantiles import DAMAGE_QUANTILE_FIELDS
 from map.management.commands.seed_synthetic_results import Command, RESULT_MODELS
 from map.models import (
-    AdaptationDamage,
+    AdaptationDamagesExpected,
+    AdaptationKind,
     AdaptationIntervention,
-    AdaptationCostBenefitResult,
+    AdaptationProtection,
+    AdaptationCostBenefit,
     DamagesExpected,
     DamagesRp,
     Dataset,
@@ -160,10 +162,8 @@ class SyntheticResultsTests(TestCase):
             ).exists()
         )
         self.assertEqual(
-            set(
-                AdaptationIntervention.objects.values_list("protector_feature_id", flat=True)
-            ),
-            {self.features[0].id},
+            set(AdaptationProtection.objects.values_list("feature_id", flat=True)),
+            {feature.id for feature in self.features},
         )
         self.assertFalse(
             DamagesExpected.objects.filter(feature=self.other_feature).exists()
@@ -174,7 +174,7 @@ class SyntheticResultsTests(TestCase):
             self.assertLessEqual(row.damage_q05, row.damage_q50)
             self.assertLessEqual(row.damage_q50, row.damage_q95)
         self.assertFalse(
-            AdaptationCostBenefitResult.objects.filter(cost_npv__lte=0).exists()
+            AdaptationCostBenefit.objects.filter(cost_npv__lte=0).exists()
         )
 
     def test_normalises_legacy_values_and_deduplicates_raster_confidence_rows(self):
@@ -256,7 +256,7 @@ class SyntheticResultsTests(TestCase):
         self.assertTrue(
             ModelParameterSet.objects.filter(pk=generated_parameters.pk).exists()
         )
-        self.assertEqual(AdaptationCostBenefitResult.objects.count(), 0)
+        self.assertEqual(AdaptationCostBenefit.objects.count(), 0)
 
     def test_rolls_back_partial_batches_and_ownership_record_on_failure(self):
         insert = Command.insert
@@ -291,10 +291,9 @@ class SyntheticResultsTests(TestCase):
         ids = set(DamagesExpected.objects.values_list("feature_id", flat=True))
         self.assertEqual(len(ids), 3)
         self.assertEqual(
-            set(
-                AdaptationIntervention.objects.values_list("protector_feature_id", flat=True)
-            ),
-            {self.other_feature.id},
+            set(AdaptationProtection.objects.values_list("feature_id", flat=True)),
+            set(AdaptationCostBenefit.objects.values_list("feature_id", flat=True))
+            | {self.other_feature.id},
         )
         self.assertEqual(
             set(DamagesExpected.objects.values_list("scenario__hazard_id", flat=True)), {"fluvial"}
@@ -366,8 +365,8 @@ class SyntheticResultsTests(TestCase):
                 else:
                     self.assertEqual(len(manifest), expected_new)
                 model = {
-                    "adaptation_new_results": AdaptationCostBenefitResult,
-                    "adaptation_new_damages": AdaptationDamage,
+                    "adaptation_new_results": AdaptationCostBenefit,
+                    "adaptation_new_damages": AdaptationDamagesExpected,
                     "adaptation_new_interventions": AdaptationIntervention,
                 }[key]
                 self.assertEqual(model.objects.filter(pk__in=manifest).count(), len(manifest))
@@ -391,10 +390,8 @@ class SyntheticResultsTests(TestCase):
         self.assertTrue(DamagesExpected.objects.filter(damage_q50__isnull=True).exists())
         self.assertTrue(DamagesExpected.objects.filter(damage_q50=0).exists())
         self.assertEqual(
-            set(
-                AdaptationIntervention.objects.values_list("protector_feature_id", flat=True)
-            ),
-            {self.features[index].id for index in (0, 5, 10)},
+            set(AdaptationProtection.objects.values_list("feature_id", flat=True)),
+            {feature.id for feature in self.features},
         )
         for row in DamagesExpected.objects.exclude(damage_q50__isnull=True).exclude(
             id=imported.id
@@ -408,8 +405,8 @@ class SyntheticResultsTests(TestCase):
             list(DamagesExpected.objects.values_list("id", flat=True)), [imported.id]
         )
         self.assertFalse(DamagesRp.objects.exists())
-        self.assertFalse(AdaptationCostBenefitResult.objects.exists())
-        self.assertFalse(AdaptationDamage.objects.exists())
+        self.assertFalse(AdaptationCostBenefit.objects.exists())
+        self.assertFalse(AdaptationDamagesExpected.objects.exists())
 
     def imported_results(self):
         dimensions = {
@@ -434,7 +431,22 @@ class SyntheticResultsTests(TestCase):
             )
 
     def test_replace_preview_then_replaces_all_results_and_preserves_features(self):
+        self.seed("--name", "before-replace")
         self.imported_results()
+        owned_intervention_ids = set(
+            SyntheticDataRun.objects.get(name="before-replace")
+            .result_ids["adaptation_new_interventions"]
+        )
+        kind = AdaptationKind.objects.create(name="Imported option")
+        imported_intervention = AdaptationIntervention.objects.create(adaptation_kind=kind)
+        imported_intervention.protected_features.add(self.other_feature)
+        imported_link = AdaptationProtection.objects.get(intervention=imported_intervention)
+        imported_adaptation = AdaptationCostBenefit.objects.create(
+            feature=self.other_feature,
+            intervention=imported_intervention,
+            scenario=DamagesExpected.objects.first().scenario,
+            cost_npv=5,
+        )
         original = self.snapshot()
         features = list(Feature.objects.order_by("id").values())
         output = self.seed("--replace", "--all-features", "--dry-run")
@@ -442,6 +454,11 @@ class SyntheticResultsTests(TestCase):
         self.assertEqual(original, self.snapshot())
         self.seed("--replace", "--all-features")
         self.assertEqual(features, list(Feature.objects.order_by("id").values()))
+        self.assertTrue(AdaptationIntervention.objects.filter(pk=imported_intervention.pk).exists())
+        self.assertTrue(AdaptationProtection.objects.filter(pk=imported_link.pk).exists())
+        self.assertFalse(AdaptationCostBenefit.objects.filter(pk=imported_adaptation.pk).exists())
+        self.assertFalse(AdaptationIntervention.objects.filter(pk__in=owned_intervention_ids).exists())
+        self.assertFalse(AdaptationProtection.objects.filter(intervention_id__in=owned_intervention_ids).exists())
         for key, model in RESULT_MODELS.items():
             field = "hazard" if key == "adaptation" else "scenario__hazard_id"
             self.assertFalse(model.objects.filter(**{field: "cyclone"}).exists())
@@ -452,7 +469,7 @@ class SyntheticResultsTests(TestCase):
     def test_damage_only_reset_can_reseed_without_replacing_adaptation(self):
         self.seed()
         original = self.snapshot()
-        adaptation_ids = set(AdaptationCostBenefitResult.objects.values_list("id", flat=True))
+        adaptation_ids = set(AdaptationCostBenefit.objects.values_list("id", flat=True))
         DamagesExpected.objects.all().delete()
         DamagesRp.objects.all().delete()
 
@@ -461,7 +478,7 @@ class SyntheticResultsTests(TestCase):
         self.seed("--name", "after-migration", "--clear")
         self.assertFalse(DamagesExpected.objects.exists())
         self.assertFalse(DamagesRp.objects.exists())
-        self.assertEqual(set(AdaptationCostBenefitResult.objects.values_list("id", flat=True)), adaptation_ids)
+        self.assertEqual(set(AdaptationCostBenefit.objects.values_list("id", flat=True)), adaptation_ids)
 
     def test_replace_failure_restores_old_results_and_run_ownership(self):
         self.seed("--name", "previous")

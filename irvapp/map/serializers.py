@@ -3,7 +3,7 @@ from rest_framework import serializers
 
 from .permissions import inaccessible_raster_databases, raster_source_accessible, user_has_dataset_access
 from .models import (
-    AdaptationCostBenefitResult,
+    AdaptationCostBenefit,
     DamagesExpected,
     DamagesRp,
     Dataset,
@@ -27,7 +27,7 @@ class AdaptationResultSerializer(serializers.ModelSerializer):
     parameters = serializers.JSONField(source="scenario.parameter_set.parameters", read_only=True)
 
     class Meta:
-        model = AdaptationCostBenefitResult
+        model = AdaptationCostBenefit
         fields = ["id", "feature", "intervention", "scenario", "hazard", "parameters",
                   "adaptation_name", "adaptation_protection_level", "cost_npv", "benefit_npv"]
 
@@ -148,7 +148,7 @@ class NetworkLayerStyleSerializer(serializers.ModelSerializer):
 class FeatureDetailSerializer(serializers.ModelSerializer):
     # Explicitly map to Django's default reverse FK managers.
     adaptation = AdaptationResultSerializer(
-        source='adaptationcostbenefitresult_set',
+        source='adaptation_results',
         many=True,
         read_only=True,
     )
@@ -200,14 +200,6 @@ class AdaptationDimensionsSerializer(serializers.Serializer):
     adaptation_protection_level = serializers.FloatField()
 
 
-class AdaptationCostBenefitRatioParametersSerializer(serializers.Serializer):
-    eael_days = serializers.IntegerField(min_value=1, max_value=30)
-
-    def validate_eael_days(self, value):
-        # Keep parity with FastAPI behavior while upstream data is corrected.
-        return value / 15
-
-
 class ProtectedFeatureSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     string_id = serializers.CharField()
@@ -216,7 +208,6 @@ class ProtectedFeatureSerializer(serializers.Serializer):
     adaptation_protection_level = serializers.FloatField()
     adaptation_cost = serializers.FloatField(allow_null=True)
     avoided_ead_mean = serializers.FloatField(allow_null=True)
-    avoided_eael_mean = serializers.FloatField(allow_null=True)
     hazard = serializers.CharField()
     parameters = ModelParametersField()
 
